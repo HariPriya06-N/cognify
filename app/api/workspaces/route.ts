@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
+
 export async function POST(request: NextRequest) {
   const decoded = getUserFromToken(request);
 

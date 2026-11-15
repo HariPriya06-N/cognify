@@ -29,6 +29,28 @@ model Workspace{
   updatedAt    DateTime @updatedAt
   userId       String
   user         User @relation(fields: [userId], references : [id])
-  
+  resources     Resource[]
+  }
 
-}
+  enum ResourceStatus {
+    NOT_STARTED  
+    IN_PROGRESS
+    DONE
+  }
+
+  enum ResourceType{
+    PDF
+    VIDEO
+    ARTICLE
+  }
+
+  model Resource {
+    id            String @id @default(cuid())
+    title         String
+    type          ResourceType
+    status        ResourceStatus  @default(NOT_STARTED)
+    url           String
+    workspaceId   String
+    workspace     Workspace @relation(fields:[workspaceId],references:[id]  , onDelete : Cascade)  
+    createdAt     DateTime  @default(now())
+  }
