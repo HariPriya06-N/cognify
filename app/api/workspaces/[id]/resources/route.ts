@@ -33,3 +33,25 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
 }
 
 
+export async function GET(request:NextRequest,{params}:{params:Promise<{id:string}>}){
+
+const {id}=await params;
+const decoded =getUserFromToken(request);
+if(!decoded){
+  return NextResponse.json({message:"Not Authorized"},{status:401})
+}
+const getWorkspace=await prisma.workspace.findUnique({
+where :{id:id},
+});
+
+if(!getWorkspace || getWorkspace.userId!==decoded.userID){
+  return Response.json({message:"Not Found"},{status:404});
+}
+
+const getResources=await prisma.resource.findMany({
+  where:{workspaceId:id}
+})
+return Response.json({getResources},{status:200})
+
+}
+
