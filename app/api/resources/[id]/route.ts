@@ -2,6 +2,7 @@ import { PrismaClient } from "@/app/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { getUserFromToken } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
 
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
@@ -32,7 +33,15 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
     return Response.json({message : "Not Found"}, {status : 404});
   }
 
-  return Response.json({getResource},{status:200})
+ let signedUrl = null;
+if (getResource.type === "PDF") {
+  const { data } = await supabase.storage
+    .from("resources")
+    .createSignedUrl(getResource.url, 3600);
+  signedUrl = data?.signedUrl ?? null;
+}
+
+return Response.json({ getResource, signedUrl }, { status: 200 });
 
 }
 
