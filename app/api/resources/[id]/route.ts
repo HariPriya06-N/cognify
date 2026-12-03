@@ -105,6 +105,15 @@ export async function DELETE(request:NextRequest,{params}:{params:Promise<{id:st
     return Response.json({message : "Not Found"}, {status : 404});
   }
 
+  if(getResource.type==="PDF"){
+    const {error}=await supabase.storage
+      .from("resources")
+      .remove([getResource.url]);
+    if(error){
+      return Response.json({message:"Could not delete file"},{status:500});
+    }
+  }
+
   const deleteResource=await prisma.resource.delete({
     where : {id:id}
   });

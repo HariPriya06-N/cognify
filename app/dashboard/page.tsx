@@ -96,6 +96,7 @@ export default function Dashboard() {
       <div>
         <h3>{ws.name}</h3>
         <p>{ws.description}</p>
+        <button onClick={() => router.push(`/workspaces/${ws.id}`)}>Open</button>
         <button onClick={() => startEdit(ws)}>Edit</button>
         <button onClick={() => handleDelete(ws.id)}>Delete</button>
       </div>
