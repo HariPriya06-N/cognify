@@ -30,6 +30,7 @@ model Workspace{
   userId       String
   user         User @relation(fields: [userId], references : [id])
   resources     Resource[]
+  notes         Note[]
   }
 
   enum ResourceStatus {
@@ -53,4 +54,17 @@ model Workspace{
     workspaceId   String
     workspace     Workspace @relation(fields:[workspaceId],references:[id]  , onDelete : Cascade)  
     createdAt     DateTime  @default(now())
+    notes         Note[]
+  }
+  
+  model Note{
+    id            String @id @default(cuid())
+    title         String
+    content       String @default("")
+    workspaceId   String
+    workspace     Workspace @relation(fields: [workspaceId],references:[id],onDelete:Cascade)
+    resourceId     String?
+    resource      Resource? @relation(fields:[resourceId],references:[id],onDelete:SetNull)
+    createdAt     DateTime @default(now())
+    updatedAt     DateTime @updatedAt
   }
