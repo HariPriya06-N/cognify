@@ -1,6 +1,7 @@
 "use client";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter,useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
+import NotesTab from "@/components/NotesTab";
 
 type Workspace = {
   id: string;
@@ -30,7 +31,8 @@ export default function WorkspacePage() {
   const [editTitle, setEditTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [submitting,setSubmitting]=useState(false)
-
+ const searchParams=useSearchParams();
+ const [activeTab,setActiveTab]=useState(searchParams.get("tab") || "resources");
   useEffect(() => {
     const getWorkspace = async () => {
       const response = await fetch(`/api/workspaces/${id}`);
@@ -184,6 +186,12 @@ export default function WorkspacePage() {
       <button onClick={() => router.push("/dashboard")}>← Back</button>
       <h1>{workspace.name}</h1>
       <p>{workspace.description}</p>
+     
+      <button onClick={() => setActiveTab("resources")}>Resources</button>
+      <button onClick={()=> setActiveTab("notes")}>Notes</button>
+
+      {activeTab==="resources" && (
+        <>
       <h2>Resources</h2>
       {resources.length === 0 && <p>No resources yet</p>}
       {resources.map((r) => (
@@ -242,6 +250,10 @@ export default function WorkspacePage() {
           <button onClick={handleCreate} disabled={submitting}>{submitting ? "Creating..." : "Create"}</button>
         </div>
       )}
+      </>
+      )}
+
+{activeTab === "notes" && <NotesTab workspaceId={id}></NotesTab>}
     </div>
   );
 }
