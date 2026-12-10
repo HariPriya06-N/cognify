@@ -1,0 +1,20 @@
+import { NextRequest } from "next/server";
+import { getUserFromToken } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { indexStaleNotes } from "@/lib/ingest";
+
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const decoded = getUserFromToken(request);
+  if (!decoded) {
+    return Response.json({ message: "Not Authorized" }, { status: 401 });
+  }
+
+  const workspace = await prisma.workspace.findFirst({ where: { id, userId: decoded.userID } });
+  if (!workspace) {
+    return Response.json({ message: "Not Found" }, { status: 404 });
+  }
+
+  const indexed = await indexStaleNotes(id);
+  return Response.json({ message: "Stale notes indexed", indexed });
+}

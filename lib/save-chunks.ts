@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "node:crypto";
 
-type Source = { workspaceId: string; resourceId?: string; noteId?: string };
+export type Source = { workspaceId: string; resourceId?: string; noteId?: string };
 
 export async function saveChunks(source: Source, chunks: string[], vectors: number[][]) {
   if (chunks.length !== vectors.length) {
@@ -15,6 +15,7 @@ export async function saveChunks(source: Source, chunks: string[], vectors: numb
 
     await prisma.$transaction(
     async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${resourceId ?? noteId}))`;
       await tx.chunk.deleteMany({ where: resourceId ? { resourceId } : { noteId } });
       for (let i = 0; i < chunks.length; i++) {
         const vector = `[${vectors[i].join(",")}]`;

@@ -57,6 +57,16 @@ export default function Note(){
         return ()=>clearTimeout(timer);
     },[title,content,dirty,id])
 
+    useEffect(()=>{
+        if(!dirty || !title.trim()){
+            return;
+        }
+        const timer=setTimeout(()=>{
+            fetch(`/api/notes/${id}/ingest`,{method:"POST",keepalive:true});
+        },15000);
+        return ()=>clearTimeout(timer);
+    },[title,content,dirty,id])
+
 
          useEffect(()=>{
         if(!workspaceId) return;
@@ -111,6 +121,20 @@ export default function Note(){
     }
 
 
+    const handleBack=async()=>{
+        if(dirty && title.trim()){
+            const response=await fetch(`/api/notes/${id}`,{
+                method:"PUT",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({title,content})
+            });
+            if(response.ok){
+                fetch(`/api/notes/${id}/ingest`,{method:"POST",keepalive:true});
+            }
+        }
+        router.push(`/workspaces/${workspaceId}?tab=notes`);
+    }
+
     if(notFound){
         return <p>Note not found</p>
     }
@@ -120,7 +144,7 @@ export default function Note(){
 
     return(
         <>
-            <button onClick={()=>router.push(`/workspaces/${workspaceId}?tab=notes`)}>← Back</button>
+            <button onClick={handleBack}>← Back</button>
                         <select value={resourceId} onChange={(e)=>handleResourceChange(e.target.value)}>
                 <option value="">No resource</option>
                 {resources.map((r)=>(
