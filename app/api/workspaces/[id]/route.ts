@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth";
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
+import {supabase} from "@/lib/supabase";
+
 
 export async function GET(
   request: NextRequest,
@@ -84,9 +86,20 @@ export async function DELETE(request : NextRequest , {params}: {params : Promise
         return Response.json({message : " Not Found"}, {status : 404})
     }
 
+       const pdfs = await prisma.resource.findMany({
+        where : {workspaceId : id, type : "PDF"},
+        select : {url : true},
+    });
+    const filePaths = pdfs.map((r) => r.url).filter((u): u is string => !!u);
+
     const deleteWorkspace= await prisma.workspace.delete({
         where : {id : id}
   });
+
+    if (filePaths.length > 0) {
+        const { error } = await supabase.storage.from("resources").remove(filePaths);
+        if (error) console.error("Could not remove PDF files for workspace", id, error);
+    }
 
   return Response.json({message : "Deleted Successfully"}, {status : 200});
 }
