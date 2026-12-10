@@ -1,8 +1,11 @@
 import { PrismaClient } from "@/app/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { getUserFromToken } from "@/lib/auth";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse,after } from "next/server";
 import {supabase} from "@/lib/supabase";
+import { extractPdfText, indexText } from "@/lib/ingest";
+import { assertSafeUrl } from "@/lib/safe-url";
+import { extractArticleText } from "@/lib/extract-article";
 
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
@@ -60,11 +63,43 @@ const newResource = await prisma.resource.create({
   },
 });
 
-return Response.json({ message: "PDF uploaded successfully", newResource }, { status: 201 });
+let indexing = "started";
+try {
+  const text = await extractPdfText(new Uint8Array(bytes));
+  if (text.trim().length < 50) {
+    indexing = "no_text";
+  } else {
+    after(async () => {
+      try {
+        await indexText({ workspaceId: id, resourceId: newResource.id }, text);
+      } catch (err) {
+        console.error("Indexing failed for resource", newResource.id, err);
+      }
+    });
+  }
+} catch (err) {
+  console.error("PDF text extraction failed", err);
+  indexing = "failed";
 }
 
-  const body=await request.json();
-  const{title,type,url}=body;
+return Response.json({ message: "PDF uploaded successfully", newResource, indexing }, { status: 201 });
+}
+
+  const body = await request.json();
+  const { title, type, url } = body;
+
+  if (!title || !type || !url) {
+    return Response.json({ message: "Title, type and url are required" }, { status: 400 });
+  }
+  try {
+    await assertSafeUrl(String(url));
+  } catch (err) {
+    return Response.json(
+      { message: err instanceof Error ? err.message : "Invalid link" },
+      { status: 400 }
+    );
+  }
+
   const newResource=await prisma.resource.create({
     data:{
         workspaceId:id,
@@ -73,7 +108,32 @@ return Response.json({ message: "PDF uploaded successfully", newResource }, { st
         url:url
     }
   })
-  return Response.json({message:"Resource Created Successfully!!!",newResource},{status:201})
+  let indexing = "skipped";
+  if (type === "ARTICLE") {
+    indexing = "started";
+    try {
+      const text = await extractArticleText(String(url));
+      if (text.trim().length < 50) {
+        indexing = "no_text";
+      } else {
+        after(async () => {
+          try {
+            await indexText({ workspaceId: id, resourceId: newResource.id }, text);
+          } catch (err) {
+            console.error("Indexing failed for resource", newResource.id, err);
+          }
+        });
+      }
+    } catch (err) {
+      console.error("Article extraction failed", err);
+      indexing = "failed";
+    }
+  }
+
+  return Response.json(
+    { message: "Resource Created Successfully!!!", newResource, indexing },
+    { status: 201 }
+  );
 }
 
 
