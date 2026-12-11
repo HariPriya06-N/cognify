@@ -1,7 +1,8 @@
 "use client";
-import { useParams, useRouter,useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import NotesTab from "@/components/NotesTab";
+import AskAIPanel from "@/components/AskAIPanel";
 
 type Workspace = {
   id: string;
@@ -30,9 +31,11 @@ export default function WorkspacePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [submitting,setSubmitting]=useState(false)
- const searchParams=useSearchParams();
- const [activeTab,setActiveTab]=useState(searchParams.get("tab") || "resources");
+  const [submitting, setSubmitting] = useState(false);
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState(
+    searchParams.get("tab") || "resources",
+  );
   useEffect(() => {
     const getWorkspace = async () => {
       const response = await fetch(`/api/workspaces/${id}`);
@@ -69,51 +72,55 @@ export default function WorkspacePage() {
   if (notFound) return <p>Workspace not found</p>;
   if (!workspace) return <p>Loading ...</p>;
 
-     const handleCreate=async()=>{
-        if(submitting || !title.trim()){                       // CHANGED: also stops if already sending
-            return;
-        }
-        if(type==="PDF" && !file){                             // NEW: checks moved up to the top
-            return;
-        }
-        if(type!=="PDF"){                                      // NEW: link checks moved up to the top
-            if(!url.trim()){
-                return;
-            }
-            if(!/^https?:\/\//i.test(url.trim())){
-                alert("Link must start with http:// or https://");
-                return;
-            }
-        }
-        setSubmitting(true);                                   // NEW: turn "sending" on
-        let resposne:Response;
-        if(type==="PDF" && file){                              // CHANGED: no checks inside anymore
-            const formData=new FormData();
-            formData.append("title",title);
-            formData.append("file",file);
-            resposne=await fetch(`/api/workspaces/${id}/resources`,{
-                method:"POST",
-                body:formData
-            });
-        }else{
-            resposne=await fetch(`/api/workspaces/${id}/resources`,{
-                method:"POST",
-                headers:{"Content-Type":"application/json"},
-                body:JSON.stringify({title,type,url})
-            });
-        }
-        setSubmitting(false);                                  // NEW: turn "sending" off
-        const data=await resposne.json();
-        if(!resposne.ok){
-            return;
-        }
-        setResources((prev)=>[...prev,data.newResource]);      // CHANGED: uses prev
-        setTitle("");
-        setType("ARTICLE");
-        setUrl("");
-        setFile(null);
-        setShowForm(false);
+  const handleCreate = async () => {
+    if (submitting || !title.trim()) {
+      // CHANGED: also stops if already sending
+      return;
     }
+    if (type === "PDF" && !file) {
+      // NEW: checks moved up to the top
+      return;
+    }
+    if (type !== "PDF") {
+      // NEW: link checks moved up to the top
+      if (!url.trim()) {
+        return;
+      }
+      if (!/^https?:\/\//i.test(url.trim())) {
+        alert("Link must start with http:// or https://");
+        return;
+      }
+    }
+    setSubmitting(true); // NEW: turn "sending" on
+    let resposne: Response;
+    if (type === "PDF" && file) {
+      // CHANGED: no checks inside anymore
+      const formData = new FormData();
+      formData.append("title", title);
+      formData.append("file", file);
+      resposne = await fetch(`/api/workspaces/${id}/resources`, {
+        method: "POST",
+        body: formData,
+      });
+    } else {
+      resposne = await fetch(`/api/workspaces/${id}/resources`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, type, url }),
+      });
+    }
+    setSubmitting(false); // NEW: turn "sending" off
+    const data = await resposne.json();
+    if (!resposne.ok) {
+      return;
+    }
+    setResources((prev) => [...prev, data.newResource]); // CHANGED: uses prev
+    setTitle("");
+    setType("ARTICLE");
+    setUrl("");
+    setFile(null);
+    setShowForm(false);
+  };
 
   const handleStatusChange = async (resourceId: string, newStatus: string) => {
     const response = await fetch(`/api/resources/${resourceId}`, {
@@ -186,74 +193,88 @@ export default function WorkspacePage() {
       <button onClick={() => router.push("/dashboard")}>← Back</button>
       <h1>{workspace.name}</h1>
       <p>{workspace.description}</p>
-     
-      <button onClick={() => setActiveTab("resources")}>Resources</button>
-      <button onClick={()=> setActiveTab("notes")}>Notes</button>
+      <div className="flex gap-6 items-start">
+       <div className="w-1/3 sticky top-4">
+        <button onClick={() => setActiveTab("resources")}>Resources</button>
+        <button onClick={() => setActiveTab("notes")}>Notes</button>
 
-      {activeTab==="resources" && (
-        <>
-      <h2>Resources</h2>
-      {resources.length === 0 && <p>No resources yet</p>}
-      {resources.map((r) => (
-        <div key={r.id}>
-          {editingId === r.id ? (
-            <>
-              <input
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-              />
-              <button onClick={() => handleEdit(r.id)}>Save</button>
-              <button onClick={() => setEditingId(null)}>Cancel</button>
-            </>
-          ) : (
-            <>
-              <p>
-                {r.type}-{r.title}
-              </p>
-              <button onClick={() => handleOpen(r)}>Open</button>
-              <button onClick={() => startEdit(r)}>Edit</button>
-            </>
-          )}
-          <select
-            value={r.status}
-            onChange={(e) => handleStatusChange(r.id, e.target.value)}
-          >
-            <option value="NOT_STARTED">Not Started</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="DONE">Done</option>
-          </select>
-          <button onClick={() => handleDelete(r.id)}>Delete</button>
-        </div>
-      ))}
-      <button onClick={() => setShowForm(true)}>+ Add a Resource</button>
-      {showForm && (
-        <div>
-          <input
-            placeholder="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          ></input>
-          <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="ARTICLE">Article</option>
-            <option value="VIDEO">Video</option>
-            <option value="PDF">PDF</option>
-          </select>
-          {type === "PDF" ? (
-           <input key="pdf-file" type="file" accept="application/pdf"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-          ) : (
-            <input key="link-url" placeholder="Link" value={url}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          )}
-          <button onClick={handleCreate} disabled={submitting}>{submitting ? "Creating..." : "Create"}</button>
-        </div>
-      )}
-      </>
-      )}
+        {activeTab === "resources" && (
+          <>
+            <h2>Resources</h2>
+            {resources.length === 0 && <p>No resources yet</p>}
+            {resources.map((r) => (
+              <div key={r.id}>
+                {editingId === r.id ? (
+                  <>
+                    <input
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                    />
+                    <button onClick={() => handleEdit(r.id)}>Save</button>
+                    <button onClick={() => setEditingId(null)}>Cancel</button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {r.type}-{r.title}
+                    </p>
+                    <button onClick={() => handleOpen(r)}>Open</button>
+                    <button onClick={() => startEdit(r)}>Edit</button>
+                  </>
+                )}
+                <select
+                  value={r.status}
+                  onChange={(e) => handleStatusChange(r.id, e.target.value)}
+                >
+                  <option value="NOT_STARTED">Not Started</option>
+                  <option value="IN_PROGRESS">In Progress</option>
+                  <option value="DONE">Done</option>
+                </select>
+                <button onClick={() => handleDelete(r.id)}>Delete</button>
+              </div>
+            ))}
+            <button onClick={() => setShowForm(true)}>+ Add a Resource</button>
+            {showForm && (
+              <div>
+                <input
+                  placeholder="Title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                ></input>
+                <select value={type} onChange={(e) => setType(e.target.value)}>
+                  <option value="ARTICLE">Article</option>
+                  <option value="VIDEO">Video</option>
+                  <option value="PDF">PDF</option>
+                </select>
+                {type === "PDF" ? (
+                  <input
+                    key="pdf-file"
+                    type="file"
+                    accept="application/pdf"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  />
+                ) : (
+                  <input
+                    key="link-url"
+                    placeholder="Link"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                  />
+                )}
+                <button onClick={handleCreate} disabled={submitting}>
+                  {submitting ? "Creating..." : "Create"}
+                </button>
+              </div>
+            )}
+          </>
+        )}
 
-{activeTab === "notes" && <NotesTab workspaceId={id}></NotesTab>}
+        {activeTab === "notes" && <NotesTab workspaceId={id}></NotesTab>}
+      </div>
+      <div className="w-1/3">
+        <AskAIPanel workspaceId={id} workspaceName={workspace.name} />
+      </div>
+    </div>
     </div>
   );
 }
