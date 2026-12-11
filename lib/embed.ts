@@ -11,7 +11,7 @@ async function embedBatch(batch: string[]): Promise<number[][]> {
     try {
       const response = await ai.models.embedContent({
         model: MODEL,
-        contents: batch.map((t) => ({ parts: [{ text: `title: none | text: ${t}` }] })),
+        contents: batch.map((t) => ({ parts: [{ text: t }] })),
         config: { outputDimensionality: DIMENSIONS },
       });
       const vectors = (response.embeddings ?? []).map((e) => e.values ?? []);
@@ -30,9 +30,16 @@ async function embedBatch(batch: string[]): Promise<number[][]> {
 export async function embedDocuments(texts: string[]): Promise<number[][]> {
   const vectors: number[][] = [];
   for (let i = 0; i < texts.length; i += BATCH_SIZE) {
-    const batch = texts.slice(i, i + BATCH_SIZE);
+    const batch = texts
+      .slice(i, i + BATCH_SIZE)
+      .map((t) => `title: none | text: ${t}`);
     const batchVectors = await embedBatch(batch);
     vectors.push(...batchVectors);
   }
   return vectors;
+}
+
+export async function embedQuery(question:string):Promise<number[]>{
+  const [vector]=await embedBatch([`task:search result|query:${question}`]);
+  return vector;
 }

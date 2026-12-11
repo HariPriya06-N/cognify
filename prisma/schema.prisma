@@ -32,6 +32,7 @@ model Workspace{
   resources     Resource[]
   chunks        Chunk[]
   notes         Note[]
+  conversations AIConversation[]
   
   }
 
@@ -90,4 +91,34 @@ model Workspace{
   @@index([workspaceId])
   @@index([resourceId])
   @@index([noteId])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+model AIConversation {
+  id          String      @id @default(cuid())
+  title       String
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages    AIMessage[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([workspaceId])
+}
+
+model AIMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  citedChunkIds  String[]
+  sources        Json?
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId])
 }
