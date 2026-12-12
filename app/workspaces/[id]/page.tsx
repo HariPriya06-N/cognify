@@ -3,6 +3,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import NotesTab from "@/components/NotesTab";
 import AskAIPanel from "@/components/AskAIPanel";
+import SummarizeButton from "@/components/SummarizeButton";
 
 type Workspace = {
   id: string;
@@ -231,6 +232,7 @@ export default function WorkspacePage() {
                   <option value="DONE">Done</option>
                 </select>
                 <button onClick={() => handleDelete(r.id)}>Delete</button>
+                {r.type !== "VIDEO" && <SummarizeButton resourceId={r.id} />}
               </div>
             ))}
             <button onClick={() => setShowForm(true)}>+ Add a Resource</button>

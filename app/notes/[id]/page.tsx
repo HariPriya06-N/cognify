@@ -1,7 +1,7 @@
 "use client";
 import { useState,useEffect } from "react";
 import { useRouter,useParams } from "next/navigation";
-
+import SummarizeButton from "@/components/SummarizeButton";
 
 export default function Note(){
     const {id}=useParams<{id:string}>();
@@ -160,6 +160,7 @@ export default function Note(){
              <p>{saveStatus}</p>
                        <input value={title} onChange={(e)=>{setTitle(e.target.value); setDirty(true);}} />
             <textarea rows={15} value={content} onChange={(e)=>{setContent(e.target.value); setDirty(true);}} />
+                            <SummarizeButton noteId={id} />
                             <button onClick={handleDelete}>Delete Note</button>
         </>
     )
