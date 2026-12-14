@@ -3,11 +3,20 @@ import {useRouter} from "next/navigation";
 import {useState,useEffect} from "react";
 
 
+type Checkpoint={
+  lastItemType:"RESOURCE"|"NOTE";
+  updatedAt:string;
+  lastResourceId:string|null;
+  lastNoteId:string|null;
+  lastResource:{title:string}|null;
+  lastNote:{title:string}|null;
+}
 type Workspace={
   id:string;
   name:string;
   description:string;
   createdAt: string;
+  checkpoint?:Checkpoint|null;
 }
 export default function Dashboard() {
 
@@ -18,6 +27,7 @@ export default function Dashboard() {
   const [editingId,setEditingId]=useState<string | null>(null);
   const[editName,setEditName]=useState("");
   const [editDescription,setEditDescription]=useState("");
+    const [loading,setLoading]=useState(true);
   const startEdit=(ws:Workspace)=>{
     setEditingId(ws.id);
     setEditName(ws.name);
@@ -29,14 +39,17 @@ export default function Dashboard() {
   useEffect(()=>{
     const getWorkspace=async()=>{
       const response= await fetch ("/api/workspaces");
-      const data= await response.json();
-      console.log("fetched data:", data.workspace);
-      setWorkspace(data.workspace);
-     
+      if(response.status===401){
+        router.push("/login");
+        return;
+      }
+      if(response.ok){
+        const data= await response.json();
+        setWorkspace(data.workspace);
+      }
+      setLoading(false);
     };
     getWorkspace();
-   
-
   },[])
   const router=useRouter();
   const handleLogout=async()=>{
@@ -80,8 +93,42 @@ export default function Dashboard() {
   setWorkspace(workspace.filter((ws)=> ws.id !==id));
  }
 
+
+  // newest bookmark across all workspaces
+  const latest=workspace
+    .filter((ws)=>ws.checkpoint)
+    .sort((a,b)=>b.checkpoint!.updatedAt.localeCompare(a.checkpoint!.updatedAt))[0];
+  const cp=latest?.checkpoint;
+
+  // what the card says, and where Continue goes
+  let lastText="";
+  let link=latest ? `/workspaces/${latest.id}` : "";
+  if(cp?.lastItemType==="NOTE" && cp.lastNoteId){
+    lastText=`Last edited: ${cp.lastNote?.title}`;
+    link=`/notes/${cp.lastNoteId}`;
+  }else if(cp?.lastItemType==="RESOURCE" && cp.lastResourceId){
+    lastText=`Last opened: ${cp.lastResource?.title}`;
+    link=`/workspaces/${latest.id}?tab=resources&highlight=${cp.lastResourceId}`;
+  }
+
   return(
     <>
+
+          {loading && <p>Loading...</p>}
+      {!loading && latest && (
+        <div className="border rounded p-4 mb-4">
+          <h2>Continue learning</h2>
+          <h3>{latest.name}</h3>
+          <p>{lastText}</p>
+          <button onClick={()=>router.push(link)}>Continue</button>
+        </div>
+      )}
+      {!loading && !latest && workspace.length>0 && (
+        <p>Open a resource or edit a note to see it here.</p>
+      )}
+      {!loading && workspace.length===0 && (
+        <p>Create your first Workspace to get started.</p>
+      )}
 
       {workspace.map((ws) => (
   <div key={ws.id}>

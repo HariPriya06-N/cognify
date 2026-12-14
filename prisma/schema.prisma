@@ -34,6 +34,7 @@ model Workspace{
   chunks        Chunk[]
   notes         Note[]
   conversations AIConversation[]
+    checkpoint    Checkpoint?
   
   }
 
@@ -60,6 +61,7 @@ model Workspace{
     workspace     Workspace @relation(fields:[workspaceId],references:[id]  , onDelete : Cascade)  
     createdAt     DateTime  @default(now())
     notes         Note[]
+        checkpoints   Checkpoint[]
    
   }
   
@@ -73,6 +75,7 @@ model Workspace{
     resourceId     String?
     resource      Resource? @relation(fields:[resourceId],references:[id],onDelete:SetNull)
     conversations AIConversation[]
+        checkpoints   Checkpoint[]
     createdAt     DateTime @default(now())
     updatedAt     DateTime @updatedAt
   }
@@ -137,3 +140,20 @@ model AIRequest {
 
   @@index([userId, createdAt])
 }
+
+enum CheckpointItem {
+  RESOURCE
+  NOTE
+}
+
+model Checkpoint {
+  id             String         @id @default(cuid())
+  workspaceId    String         @unique
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lastResourceId String?
+  lastResource   Resource?      @relation(fields: [lastResourceId], references: [id], onDelete: SetNull)
+  lastNoteId     String?
+  lastNote       Note?          @relation(fields: [lastNoteId], references: [id], onDelete: SetNull)
+  lastItemType   CheckpointItem
+  updatedAt      DateTime       @updatedAt
+}                            

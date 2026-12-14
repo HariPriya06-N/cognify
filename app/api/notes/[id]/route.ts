@@ -79,6 +79,21 @@ export async function PUT(request:NextRequest,{params}:{params:Promise<{id:strin
         }
     })
 
+    const changed=updateNote.title!==getNote.title || updateNote.content!==getNote.content;
+
+    if(changed){
+        const data={lastNoteId:id, lastItemType:"NOTE" as const};
+        try{
+            await prisma.checkpoint.upsert({
+                where:{workspaceId:getNote.workspaceId},
+                update:data,
+                create:{workspaceId:getNote.workspaceId, ...data}
+            });
+        }catch(error){
+            console.error("Checkpoint update failed",error);
+        }
+    }
+
     return Response.json({message:"Note Updated Successfully",updateNote},{status:200})
 }
 

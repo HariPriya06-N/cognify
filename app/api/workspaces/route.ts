@@ -55,7 +55,17 @@ export async function GET(request : NextRequest){
             id : true,
             name: true,
             description : true,
-            createdAt: true
+            createdAt: true,
+            checkpoint : {
+                select : {
+                    lastItemType : true,
+                    updatedAt : true,
+                    lastResourceId : true,
+                    lastNoteId : true,
+                    lastResource : { select : { title : true } },
+                    lastNote : { select : { title : true } }
+                }
+            }
         }
     })
 

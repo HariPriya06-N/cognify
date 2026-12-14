@@ -34,6 +34,7 @@ export default function WorkspacePage() {
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const searchParams = useSearchParams();
+    const highlightId = searchParams.get("highlight");
   const [activeTab, setActiveTab] = useState(
     searchParams.get("tab") || "resources",
   );
@@ -174,6 +175,22 @@ export default function WorkspacePage() {
     );
     setEditingId(null);
   };
+  const saveCheckpoint = async (resourceId: string) => {
+        router.replace(`/workspaces/${id}?tab=resources&highlight=${resourceId}`, { scroll: false });
+    try {
+      const response = await fetch(`/api/workspaces/${id}/checkpoint`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resourceId }),
+      });
+      if (!response.ok) {
+        console.error("Checkpoint not saved", response.status);
+      }
+    } catch (error) {
+      console.error("Checkpoint not saved", error);
+    }
+  };
+
   const handleOpen = async (r: Resource) => {
     if (r.type === "PDF") {
       const response = await fetch(`/api/resources/${r.id}`);
@@ -183,10 +200,12 @@ export default function WorkspacePage() {
       const data = await response.json();
       if (data.signedUrl) {
         window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+        saveCheckpoint(r.id);
       }
       return;
     }
     window.open(r.url, "_blank", "noopener,noreferrer");
+    saveCheckpoint(r.id);
   };
 
   return (
@@ -204,7 +223,14 @@ export default function WorkspacePage() {
             <h2>Resources</h2>
             {resources.length === 0 && <p>No resources yet</p>}
             {resources.map((r) => (
-              <div key={r.id}>
+              <div
+                key={r.id}
+                className={
+                  r.id === highlightId
+                    ? "bg-yellow-100 border-2 border-yellow-500 rounded p-2"
+                    : ""
+                }
+              >
                 {editingId === r.id ? (
                   <>
                     <input
