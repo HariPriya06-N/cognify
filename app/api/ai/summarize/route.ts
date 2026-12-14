@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { getUserFromToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { summarizeText } from "@/lib/summarize";
+import { checkAiLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   const decoded = getUserFromToken(request);
@@ -12,6 +13,9 @@ export async function POST(request: NextRequest) {
   const noteId = typeof body?.noteId === "string" ? body.noteId : "";
   if (Boolean(resourceId) === Boolean(noteId)) {
     return Response.json({ message: "Send either resourceId or noteId" }, { status: 400 });
+  }
+    if (!(await checkAiLimit(decoded.userID, "summarize"))) {
+    return Response.json({ message: "You have reached the hourly AI limit. Try again later." }, { status: 429 });
   }
 
   const owner = { userId: decoded.userID };

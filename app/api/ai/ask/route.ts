@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { indexStaleNotes } from "@/lib/ingest";
 import { answerQuestion } from "@/lib/answer-question";
 import { saveExchange } from "@/lib/save-exchange";
+import { checkAiLimit } from "@/lib/rate-limit";
 
-const MAX_QUESTION_LENGTH = 1000;
+const MAX_QUESTION_LENGTH = 4000;
 
 export async function POST(request: NextRequest) {
   const decoded = getUserFromToken(request);
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
     return Response.json({ message: "workspaceId and question are required" }, { status: 400 });
   }
   if (question.length > MAX_QUESTION_LENGTH) {
-    return Response.json({ message: "Question is too long" }, { status: 400 });
+    return Response.json({ message: `Question is too long (maximum ${MAX_QUESTION_LENGTH} characters)` }, { status: 400 });
   }
     const workspace = await prisma.workspace.findFirst({
     where: { id: workspaceId, userId: decoded.userID },
@@ -29,11 +30,17 @@ export async function POST(request: NextRequest) {
   if (!workspace) {
     return Response.json({ message: "Not Found" }, { status: 404 });
   }
+    if (!(await checkAiLimit(decoded.userID, "ask"))) {
+    return Response.json({ message: "You have reached the hourly AI limit. Try again later." }, { status: 429 });
+  }
 
-    const conversationId = typeof body?.conversationId === "string" ? body.conversationId : undefined;
+  const noteId = typeof body?.noteId === "string" ? body.noteId : undefined;
+  const conversationId = typeof body?.conversationId === "string" ? body.conversationId : undefined;
   let history: { role: "USER" | "ASSISTANT"; content: string }[] = [];
   if (conversationId) {
-    const found = await prisma.aIConversation.findFirst({ where: { id: conversationId, workspaceId } });
+    const found = await prisma.aIConversation.findFirst({
+      where: { id: conversationId, workspaceId, noteId: noteId ?? null },
+    });
     if (!found) {
       return Response.json({ message: "Conversation not found" }, { status: 404 });
     }
@@ -46,6 +53,16 @@ export async function POST(request: NextRequest) {
     history.reverse();
   }
 
+ 
+  let currentNote: { id: string; title: string; content: string } | undefined;
+  if (noteId) {
+    const note = await prisma.note.findFirst({ where: { id: noteId, workspaceId } });
+    if (!note) {
+      return Response.json({ message: "Note not found" }, { status: 404 });
+    }
+    currentNote = { id: note.id, title: note.title, content: note.content };
+  }
+
   try {
     await indexStaleNotes(workspaceId);
   } catch (err) {
@@ -54,11 +71,11 @@ export async function POST(request: NextRequest) {
 
   try {
      const askedAt = new Date();
-    const result = await answerQuestion(workspaceId, question, history);
+    const result = await answerQuestion(workspaceId, question, history, currentNote);
 
     let savedId: string | null = null;
     try {
-      savedId = await saveExchange({ workspaceId, conversationId, question, askedAt, ...result });
+      savedId = await saveExchange({ workspaceId, conversationId, noteId, question, askedAt, ...result });
     } catch (err) {
       console.error("Could not save the conversation", err);
     }

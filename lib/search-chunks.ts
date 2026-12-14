@@ -10,7 +10,7 @@ export type FoundChunk = {
   distance: number;
 };
 
-export async function searchChunks(workspaceId: string, question: string, limit = 5) {
+export async function searchChunks(workspaceId: string, question: string, limit = 5, noteId?: string) {
   const vector = JSON.stringify(await embedQuery(question));
 
   return prisma.$queryRaw<FoundChunk[]>`
@@ -21,6 +21,7 @@ export async function searchChunks(workspaceId: string, question: string, limit 
     LEFT JOIN "Resource" r ON r.id = c."resourceId"
     LEFT JOIN "Note" n ON n.id = c."noteId"
     WHERE c."workspaceId" = ${workspaceId} AND c.embedding IS NOT NULL
+      AND (${noteId ?? null}::text IS NULL OR c."noteId" = ${noteId ?? null})
     ORDER BY distance
     LIMIT ${limit}
   `;

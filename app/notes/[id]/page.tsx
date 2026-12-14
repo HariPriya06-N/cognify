@@ -2,6 +2,7 @@
 import { useState,useEffect } from "react";
 import { useRouter,useParams } from "next/navigation";
 import SummarizeButton from "@/components/SummarizeButton";
+import AskAIPanel from "@/components/AskAIPanel";
 
 export default function Note(){
     const {id}=useParams<{id:string}>();
@@ -144,6 +145,8 @@ export default function Note(){
 
     return(
         <>
+                <div className="flex gap-6 items-start">
+        <div className="w-2/3">
             <button onClick={handleBack}>← Back</button>
                         <select value={resourceId} onChange={(e)=>handleResourceChange(e.target.value)}>
                 <option value="">No resource</option>
@@ -162,6 +165,16 @@ export default function Note(){
             <textarea rows={15} value={content} onChange={(e)=>{setContent(e.target.value); setDirty(true);}} />
                             <SummarizeButton noteId={id} />
                             <button onClick={handleDelete}>Delete Note</button>
+                                    </div>
+        <div className="w-1/3 sticky top-4">
+            <AskAIPanel
+                workspaceId={workspaceId}
+                workspaceName="this workspace"
+                noteId={id}
+                suggestions={["Summarize this note", "Explain in simple terms", "Turn into bullet points"]}
+            />
+        </div>
+        </div>
         </>
     )
 }

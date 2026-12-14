@@ -19,6 +19,7 @@ model User {
   emailVerified     Boolean @default(false)
   createdAt         DateTime @default(now())
   workspaces         Workspace[]
+    aiRequests        AIRequest[]
 }
 
 model Workspace{
@@ -71,6 +72,7 @@ model Workspace{
     workspace     Workspace @relation(fields: [workspaceId],references:[id],onDelete:Cascade)
     resourceId     String?
     resource      Resource? @relation(fields:[resourceId],references:[id],onDelete:SetNull)
+    conversations AIConversation[]
     createdAt     DateTime @default(now())
     updatedAt     DateTime @updatedAt
   }
@@ -103,11 +105,14 @@ model AIConversation {
   title       String
   workspaceId String
   workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  noteId      String?
+  note        Note?       @relation(fields: [noteId], references: [id], onDelete: Cascade)
   messages    AIMessage[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   @@index([workspaceId])
+    @@index([noteId])
 }
 
 model AIMessage {
@@ -121,4 +126,14 @@ model AIMessage {
   createdAt      DateTime       @default(now())
 
   @@index([conversationId])
+}
+
+model AIRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
