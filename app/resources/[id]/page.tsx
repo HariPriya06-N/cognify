@@ -64,6 +64,12 @@ export default function ResourceViewPage() {
       const data = await response.json();
       setResource(data.getResource);
       setSignedUrl(data.signedUrl);
+      // remember this resource as "where I left off" (never blocks the page)
+      fetch(`/api/workspaces/${data.getResource.workspaceId}/checkpoint`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resourceId: id }),
+      }).catch((error) => console.error("Checkpoint not saved", error));
     };
     getResource();
   }, [id]);
@@ -121,7 +127,13 @@ export default function ResourceViewPage() {
 
   return (
     <div>
-      <button onClick={() => router.push(`/workspaces/${resource.workspaceId}`)}>
+      <button
+        onClick={() =>
+          router.push(
+            `/workspaces/${resource.workspaceId}?tab=resources&highlight=${resource.id}`,
+          )
+        }
+      >
         ← Back
       </button>
       <h1>{resource.title}</h1>

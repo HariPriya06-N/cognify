@@ -175,37 +175,8 @@ export default function WorkspacePage() {
     );
     setEditingId(null);
   };
-  const saveCheckpoint = async (resourceId: string) => {
-        router.replace(`/workspaces/${id}?tab=resources&highlight=${resourceId}`, { scroll: false });
-    try {
-      const response = await fetch(`/api/workspaces/${id}/checkpoint`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resourceId }),
-      });
-      if (!response.ok) {
-        console.error("Checkpoint not saved", response.status);
-      }
-    } catch (error) {
-      console.error("Checkpoint not saved", error);
-    }
-  };
-
-  const handleOpen = async (r: Resource) => {
-    if (r.type === "PDF") {
-      const response = await fetch(`/api/resources/${r.id}`);
-      if (!response.ok) {
-        return;
-      }
-      const data = await response.json();
-      if (data.signedUrl) {
-        window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-        saveCheckpoint(r.id);
-      }
-      return;
-    }
-    window.open(r.url, "_blank", "noopener,noreferrer");
-    saveCheckpoint(r.id);
+   const handleOpen = (r: Resource) => {
+    router.push(`/resources/${r.id}`);
   };
 
   return (
