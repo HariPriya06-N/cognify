@@ -1,10 +1,8 @@
-import { PrismaClient } from "@/app/generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth";
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
-import {supabase} from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
+import { badRequest, cleanText, readJson } from "@/lib/validate";
 
 
 export async function GET(
@@ -38,8 +36,6 @@ export async function GET(
 
 export async function PUT(request : NextRequest, {params}: {params : Promise<{id : string}>}){
     const {id} = await params;
-    const body = await request.json();
-    const {name, description}= body;
     const decoded = getUserFromToken(request);
     if(!decoded){
         return Response.json({message : "Not Authenticated"}, {status : 401});
@@ -53,13 +49,26 @@ export async function PUT(request : NextRequest, {params}: {params : Promise<{id
         return Response.json({ message : "Not Found"}, {status : 404});
     }
 
+    const body = await readJson(request);
+    if(!body) return badRequest("Send a JSON body");
+
+    let name = getWorkspace.name;
+    if(body.name !== undefined && body.name !== null){
+        const text = cleanText(body.name, 1, 100);
+        if(!text) return badRequest("Name must be 1 to 100 characters");
+        name = text;
+    }
+
+    let description = getWorkspace.description;
+    if(body.description !== undefined && body.description !== null){
+        const text = cleanText(body.description, 0, 500);
+        if(text === null) return badRequest("Description must be text up to 500 characters");
+        description = text;
+    }
+
     const updateWorkspace = await prisma.workspace.update({
         where : { id : id },
-        data :{
-        name : name ?? getWorkspace.name,
-        description :description ?? getWorkspace.description
-        }
-
+        data : { name, description }
     });
     return Response.json({
         id : updateWorkspace.id,
@@ -83,7 +92,7 @@ export async function DELETE(request : NextRequest , {params}: {params : Promise
     });
 
     if(!getWorkspace|| getWorkspace.userId !== decoded.userID ){
-        return Response.json({message : " Not Found"}, {status : 404})
+        return Response.json({message : "Not Found"}, {status : 404})
     }
 
        const pdfs = await prisma.resource.findMany({

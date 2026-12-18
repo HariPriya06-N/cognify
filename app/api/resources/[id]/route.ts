@@ -1,12 +1,10 @@
-import { PrismaClient } from "@/app/generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import { prisma } from "@/lib/prisma";
 import { getUserFromToken } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { badRequest, cleanText, readJson } from "@/lib/validate";
 
-
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+const STATUSES = ["NOT_STARTED", "IN_PROGRESS", "DONE"];
 
 export async function GET(request:NextRequest,{params}:{params:Promise<{id:string}>}){
     const {id}=await params;
@@ -69,15 +67,32 @@ export async function PUT(request:NextRequest,{params}:{params:Promise<{id:strin
     return Response.json({message : "Not Found"}, {status : 404});
   }
 
-    const body=await request.json()
-    const {title,url,status}=body;
+    const body=await readJson(request);
+    if(!body) return badRequest("Send a JSON body");
+
+    // the link (for a PDF: its file path) is never changed here
+    if(body.url !== undefined && body.url !== getResource.url){
+        return badRequest("The link of a resource cannot be changed. Add a new resource instead.");
+    }
+
+    let title=getResource.title;
+    if(body.title !== undefined){
+        const text=cleanText(body.title,1,200);
+        if(!text) return badRequest("Title must be 1 to 200 characters");
+        title=text;
+    }
+
+    let status=getResource.status;
+    if(body.status !== undefined){
+        if(typeof body.status !== "string" || !STATUSES.includes(body.status)){
+            return badRequest("Status must be NOT_STARTED, IN_PROGRESS or DONE");
+        }
+        status=body.status as typeof getResource.status;
+    }
+
     const updateResource=await prisma.resource.update({
         where:{id:id},
-        data:{
-            title:title??getResource.title,
-            url:url??getResource.url,
-            status:status??getResource.status
-        }
+        data:{ title, status }
     })
     return Response.json({updateResource},{status:200})
 }

@@ -1,10 +1,7 @@
-import { PrismaClient } from "@/app/generated/prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
+import { prisma } from "@/lib/prisma";
 import { getUserFromToken } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
-
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+import { badRequest, cleanText, readJson } from "@/lib/validate";
 
 export async function POST(request: NextRequest) {
   const decoded = getUserFromToken(request);
@@ -13,14 +10,24 @@ export async function POST(request: NextRequest) {
     return Response.json({ message: "Not Authenticated" }, { status: 401 });
   }
 
-  const body = await request.json();
-  const { name, description } = body;
+  const body = await readJson(request);
+  if (!body) return badRequest("Send a JSON body");
+
+  const name = cleanText(body.name, 1, 100);
+  if (!name) return badRequest("Name is required (1 to 100 characters)");
+
+  let description: string | undefined;
+  if (body.description !== undefined && body.description !== null) {
+    const text = cleanText(body.description, 0, 500);
+    if (text === null) return badRequest("Description must be text up to 500 characters");
+    description = text;
+  }
 
   const workspace = await prisma.workspace.create({
     data: {
       userId: decoded.userID,
-      name: name,
-      description: description,
+      name,
+      description,
     },
   });
   return Response.json(
