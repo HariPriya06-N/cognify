@@ -171,7 +171,7 @@ export default function Note(){
                 workspaceId={workspaceId}
                 workspaceName="this workspace"
                 noteId={id}
-                suggestions={["Summarize this note", "Explain in simple terms", "Turn into bullet points"]}
+                suggestions={["Summarize this note", "Explain this note in simple terms", "Turn this note into bullet points"]}
             />
         </div>
         </div>

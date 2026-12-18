@@ -3,6 +3,7 @@ import { searchChunks } from "./search-chunks";
 
 
 const NOT_FOUND = "I couldn't find this in your workspace material.";
+const RESOURCE_NOT_FOUND = "I couldn't find this in this resource, its notes or the rest of this workspace.";
 const SEARCH_CHARS = 1000; // only this much of a short question's history is used to search
 const SHORT_QUESTION = 400; // longer questions are split into pieces
 const PIECE_CHARS = 300;
@@ -21,6 +22,8 @@ How to answer:
 - If asked to summarize a whole document, note or workspace, summarize what the sources show, then add: "This covers only a few matching parts. For a full summary, use the Summarize button on that item." A summary of one topic does not need this line.
 - If the question has several parts, answer each part separately. For a part the sources do not cover, write: "I couldn't find this part in the sections I searched."
 - When a source is marked "the note you are viewing", "this note" means only that source. For questions about "this note" (summarize it, explain it, bullet points), use only that source and ignore the others. That source is complete, so never add the "covers only a few matching parts" line.
+- Sources can carry a label. "(this resource)" and "(linked note)" belong to the item the learner is viewing. "(elsewhere in this workspace)" comes from a different item. Prefer the first two. When your answer uses an "(elsewhere in this workspace)" source, say so plainly, for example: "This isn't in this resource, but your MDN Scope article explains it [2]."
+- When the learner asks about "this resource", "this PDF" or "this article" (summarize it, key concepts), use only the "(this resource)" and "(linked note)" sources.
 Reply exactly "${NOT_FOUND}" only when the topic does not appear in any source.
 
 Use the earlier chat only to understand the question, never as a source of facts.
@@ -52,6 +55,7 @@ export async function answerQuestion(
   question: string,
   history: Turn[] = [],
   currentNote?: { id: string; title: string; content: string },
+  resource?: { id: string },
 ) {
   const pieces = splitQuestion(question);
   const perPiece = Math.max(2, Math.floor(MAX_CHUNKS / pieces.length));
@@ -91,9 +95,28 @@ export async function answerQuestion(
     }));
     chunks = [...noteChunks, ...found.filter((c) => c.noteId !== currentNote.id)];
   }
+  if (resource && !currentNote) {
+    const scopedResults = (
+      await Promise.all(pieces.map((p) => searchChunks(workspaceId, p, Math.max(3, perPiece), undefined, resource.id)))
+    ).flat();
+    const scoped = [...new Map(scopedResults.map((c) => [c.id, c])).values()]
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 8)
+      .map((c) => ({
+        ...c,
+        sourceTitle: `${c.sourceTitle} (${c.resourceId === resource.id ? "this resource" : "linked note"})`,
+      }));
+    const scopedIds = new Set(scoped.map((c) => c.id));
+    const elsewhere = found
+      .filter((c) => !scopedIds.has(c.id))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 4)
+      .map((c) => ({ ...c, sourceTitle: `${c.sourceTitle} (elsewhere in this workspace)` }));
+    chunks = [...scoped, ...elsewhere];
+  }
   const chat = history.map((t) => `${t.role}: ${t.content.replace(/\[\d+\]/g, "")}`).join("\n");
     
-  if (chunks.length === 0) return { answer: NOT_FOUND, sources: [] };
+  if (chunks.length === 0) return { answer: resource ? RESOURCE_NOT_FOUND : NOT_FOUND, sources: [] };
 
   const context = chunks
     .map((c, i) => `[${i + 1}] ${c.sourceTitle}\n${c.content}`)
@@ -103,9 +126,10 @@ export async function answerQuestion(
     SYSTEM_PROMPT,
     `Earlier chat:\n${chat}\n\nSources:\n${context}\n\nQuestion: ${question}`,
   );
-    const answer = longNote
+  let answer = longNote
     ? `${generated}\n\nThis note is long, so this answer uses only its most relevant parts.`
     : generated;
+  if (resource && generated.trim() === NOT_FOUND) answer = RESOURCE_NOT_FOUND;
   const sources = chunks
     .map((c, i) => ({
       number: i + 1,

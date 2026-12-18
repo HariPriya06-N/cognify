@@ -35,11 +35,15 @@ export async function POST(request: NextRequest) {
   }
 
   const noteId = typeof body?.noteId === "string" ? body.noteId : undefined;
+  const resourceId = typeof body?.resourceId === "string" ? body.resourceId : undefined;
+  if (noteId && resourceId) {
+    return Response.json({ message: "Send noteId or resourceId, not both" }, { status: 400 });
+  }
   const conversationId = typeof body?.conversationId === "string" ? body.conversationId : undefined;
   let history: { role: "USER" | "ASSISTANT"; content: string }[] = [];
   if (conversationId) {
     const found = await prisma.aIConversation.findFirst({
-      where: { id: conversationId, workspaceId, noteId: noteId ?? null },
+      where: { id: conversationId, workspaceId, noteId: noteId ?? null, resourceId: resourceId ?? null },
     });
     if (!found) {
       return Response.json({ message: "Conversation not found" }, { status: 404 });
@@ -63,6 +67,15 @@ export async function POST(request: NextRequest) {
     currentNote = { id: note.id, title: note.title, content: note.content };
   }
 
+  let resource: { id: string } | undefined;
+  if (resourceId) {
+    const foundResource = await prisma.resource.findFirst({ where: { id: resourceId, workspaceId } });
+    if (!foundResource) {
+      return Response.json({ message: "Resource not found" }, { status: 404 });
+    }
+    resource = { id: foundResource.id };
+  }
+
   try {
     await indexStaleNotes(workspaceId);
   } catch (err) {
@@ -71,11 +84,11 @@ export async function POST(request: NextRequest) {
 
   try {
      const askedAt = new Date();
-    const result = await answerQuestion(workspaceId, question, history, currentNote);
+    const result = await answerQuestion(workspaceId, question, history, currentNote, resource);
 
     let savedId: string | null = null;
     try {
-      savedId = await saveExchange({ workspaceId, conversationId, noteId, question, askedAt, ...result });
+      savedId = await saveExchange({ workspaceId, conversationId, noteId, resourceId, question, askedAt, ...result });
     } catch (err) {
       console.error("Could not save the conversation", err);
     }

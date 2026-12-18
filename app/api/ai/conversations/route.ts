@@ -10,6 +10,8 @@ export async function GET(request: NextRequest) {
 
   const workspaceId = request.nextUrl.searchParams.get("workspaceId");
   const noteId = request.nextUrl.searchParams.get("noteId");
+  const resourceId = request.nextUrl.searchParams.get("resourceId");
+  const all = request.nextUrl.searchParams.get("all") === "true";
   if (!workspaceId) {
     return Response.json({ message: "workspaceId is required" }, { status: 400 });
   }
@@ -22,10 +24,18 @@ export async function GET(request: NextRequest) {
   }
 
   const conversations = await prisma.aIConversation.findMany({
-    where: { workspaceId, noteId },
+    where: all ? { workspaceId } : { workspaceId, noteId, resourceId },
     orderBy: { updatedAt: "desc" },
-    take: 20,
-    select: { id: true, title: true, updatedAt: true },
+    take: all ? 50 : 20,
+    select: {
+      id: true,
+      title: true,
+      updatedAt: true,
+      noteId: true,
+      resourceId: true,
+      note: { select: { title: true } },
+      resource: { select: { title: true } },
+    },
   });
   return Response.json({ conversations });
 }

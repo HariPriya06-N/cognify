@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 
 const MAX_QUESTION = 4000;
 
@@ -10,11 +11,17 @@ export default function AskAIPanel({
   workspaceId,
   workspaceName,
   noteId,
+  resourceId,
+  openChatId,
+  showHistory = true,
   suggestions = [],
 }: {
   workspaceId: string;
   workspaceName: string;
   noteId?: string;
+  resourceId?: string;
+  openChatId?: string;
+  showHistory?: boolean;
   suggestions?: string[];
 }) {
   const [messages, setMessages] = useState<Message[]>([]);        // chat on screen
@@ -27,10 +34,10 @@ export default function AskAIPanel({
     let cancelled = false;
     const loadLatest = async () => {
       try {
-        const listResponse = await fetch(`/api/ai/conversations?workspaceId=${workspaceId}${noteId ? `&noteId=${noteId}` : ""}`);
+        const listResponse = await fetch(`/api/ai/conversations?workspaceId=${workspaceId}${noteId ? `&noteId=${noteId}` : ""}${resourceId ? `&resourceId=${resourceId}` : ""}`);
         if (!listResponse.ok) return;
         const list = await listResponse.json();
-        const latest = list.conversations[0];
+        const latest = openChatId ? { id: openChatId } : list.conversations[0];
         if (!latest) return;
 
         const chatResponse = await fetch(`/api/ai/conversations/${latest.id}`);
@@ -54,7 +61,7 @@ export default function AskAIPanel({
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, noteId]);
+  }, [workspaceId, noteId, resourceId, openChatId]);
 
   const handleNewChat = () => {
     setMessages([]);
@@ -75,7 +82,7 @@ export default function AskAIPanel({
       const response = await fetch("/api/ai/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, question: text, conversationId, noteId }),
+        body: JSON.stringify({ workspaceId, question: text, conversationId, noteId, resourceId }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message);
@@ -96,7 +103,18 @@ export default function AskAIPanel({
     <div className="flex flex-col h-[80vh]">
       <h2>Ask AI</h2>
       <button onClick={handleNewChat} disabled={asking}>New chat</button>
-      <p>Ask questions about {workspaceName} using your PDFs and notes.</p>
+      {showHistory && (
+        <Link
+          href={`/workspaces/${workspaceId}/history${noteId ? `?noteId=${noteId}` : resourceId ? `?resourceId=${resourceId}` : ""}`}
+        >
+          History →
+        </Link>
+      )}
+      {resourceId ? (
+        <p>Ask about this resource and its linked notes. If the answer is elsewhere in {workspaceName}, I'll tell you.</p>
+      ) : (
+        <p>Ask questions about {workspaceName} using your PDFs and notes.</p>
+      )}
       <div className="flex-1 min-h-0 overflow-y-auto">
       {messages.map((m, i) => (
         <div key={i}>

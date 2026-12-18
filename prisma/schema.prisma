@@ -62,6 +62,7 @@ model Workspace{
     createdAt     DateTime  @default(now())
     notes         Note[]
         checkpoints   Checkpoint[]
+            conversations AIConversation[]
    
   }
   
@@ -110,12 +111,16 @@ model AIConversation {
   workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   noteId      String?
   note        Note?       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+    resourceId  String?
+  resource    Resource?   @relation(fields: [resourceId], references: [id], onDelete: Cascade)
   messages    AIMessage[]
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   @@index([workspaceId])
     @@index([noteId])
+      @@index([resourceId])
+    
 }
 
 model AIMessage {

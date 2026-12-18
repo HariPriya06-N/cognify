@@ -1,6 +1,8 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import AskAIPanel from "@/components/AskAIPanel";
+import SummarizeButton from "@/components/SummarizeButton";
 
 type Resource = {
   id: string;
@@ -49,6 +51,7 @@ export default function ResourceViewPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [showNoteForm, setShowNoteForm] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
+  const [workspaceName, setWorkspaceName] = useState("");
 
   useEffect(() => {
     const getResource = async () => {
@@ -77,6 +80,12 @@ export default function ResourceViewPage() {
   useEffect(() => {
     if (!resource) return;
     const workspaceId = resource.workspaceId;
+    fetch(`/api/workspaces/${workspaceId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((w) => {
+        if (w) setWorkspaceName(w.name);
+      })
+      .catch(() => {});
     const getNotes = async () => {
       const response = await fetch(`/api/workspaces/${workspaceId}/notes`);
       if (!response.ok) {
@@ -146,6 +155,7 @@ export default function ResourceViewPage() {
         <option value="IN_PROGRESS">In Progress</option>
         <option value="DONE">Done</option>
       </select>
+      {resource.type !== "VIDEO" && <SummarizeButton resourceId={id} />}
 
       <div className="flex gap-6 items-start mt-4">
         <div className="w-1/4">
@@ -173,7 +183,7 @@ export default function ResourceViewPage() {
             </div>
           )}
         </div>
-        <div className="w-3/4">
+        <div className="w-1/2">
       {resource.type === "PDF" && signedUrl && (
         <>
           <p>
@@ -219,6 +229,22 @@ export default function ResourceViewPage() {
           )}
         </div>
       )}
+        </div>
+                <div className="w-1/4">
+          {resource.type === "VIDEO" ? (
+            <p>AI answers aren't available for videos yet.</p>
+          ) : (
+            <AskAIPanel
+              workspaceId={resource.workspaceId}
+              workspaceName={workspaceName || "this workspace"}
+              resourceId={id}
+              suggestions={[
+                
+                "What are the key concepts?",
+                "Explain the main idea in simple words",
+              ]}
+            />
+          )}
         </div>
       </div>
     </div>

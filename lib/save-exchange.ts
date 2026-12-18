@@ -12,12 +12,13 @@ export async function saveExchange(input: {
   workspaceId: string;
   conversationId?: string;
   noteId?: string;
+  resourceId?: string;
   question: string;
   askedAt: Date;
   answer: string;
   sources: Source[];
 }) {
-  const { workspaceId, conversationId, noteId, question, askedAt, answer, sources } = input;
+  const { workspaceId, conversationId, noteId, resourceId, question, askedAt, answer, sources } = input;
 
   const messages = {
     create: [
@@ -28,7 +29,7 @@ export async function saveExchange(input: {
 
   const conversation = conversationId
     ? await prisma.aIConversation.update({ where: { id: conversationId }, data: { updatedAt: new Date(), messages } })
-    : await prisma.aIConversation.create({ data: { workspaceId, noteId, title: question.slice(0, 60), messages } });
+    : await prisma.aIConversation.create({ data: { workspaceId, noteId, resourceId, title: question.slice(0, 60), messages } });
 
   return conversation.id;
 }

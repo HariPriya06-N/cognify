@@ -108,7 +108,7 @@ export default function Dashboard() {
     link=`/notes/${cp.lastNoteId}`;
   }else if(cp?.lastItemType==="RESOURCE" && cp.lastResourceId){
     lastText=`Last opened: ${cp.lastResource?.title}`;
-    link=`/workspaces/${latest.id}?tab=resources&highlight=${cp.lastResourceId}`;
+    link=`/resources/${cp.lastResourceId}`;
   }
 
   return(

@@ -14,6 +14,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     select: {
       id: true,
       title: true,
+      noteId: true,
+      resourceId: true,
       messages: {
         orderBy: { createdAt: "asc" },
         select: { role: true, content: true, sources: true },
