@@ -1,37 +1,43 @@
-import { PrismaClient } from "@/app/generated/prisma/client"; // Prisma Client — tool to talk to the database
-import { PrismaPg } from "@prisma/adapter-pg"; // Adapter needed to connect Prisma to Postgres
+import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt"; // Used to hash passwords before storing them
+import { badRequest, checkPassword, cleanEmail, readJson } from "@/lib/validate";
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL }); // Connects using DB URL from .env
-const prisma = new PrismaClient({ adapter }); // Reusable object to run queries like .user.create()
+export async function POST(request: Request) {
+  const body = await readJson(request);
+  if (!body) return badRequest("Send a JSON body");
 
-export async function POST(request: Request) { // Runs on POST requests to /api/signup
-  const body = await request.json(); // Parses incoming JSON into a usable JS object
-  const { email, password } = body; // Destructuring — pulling email and password out of body
+  const email = cleanEmail(body.email);
+  if (!email) return badRequest("Enter a valid email address");
 
-  const hashedPassword = await bcrypt.hash(password, 10); // Hashes the plain password (10 = cost factor); never store raw password
+  const passwordProblem = checkPassword(body.password, email);
+  if (passwordProblem) return badRequest(passwordProblem);
+  const password = body.password as string;
 
-  try { 
-    // Wrapping the database write in try/catch — if it fails (e.g. duplicate email), 
-    // we catch the error instead of letting the whole route crash with an unhandled 500
+  // Email already used? Capitals are ignored, so Hari@x.com and hari@x.com count as the same.
+  const existing = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+  });
+  if (existing) {
+    return Response.json({ message: "Email already registered" }, { status: 409 });
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10); // never store the raw password
+
+  try {
     const newUser = await prisma.user.create({
-      data: {
-        email: email, // Value for the email column
-        password: hashedPassword, // Value for the password column — hashed, not raw
-      },
+      data: { email, password: hashedPassword },
     });
-
     return Response.json(
-      { message: "User Created", email: newUser.email }, // Success response — never sends back the password
-      { status: 201 } // HTTP 201 = Created
+      { message: "User Created", email: newUser.email }, // never send the password back
+      { status: 201 },
     );
   } catch (error) {
-    // This runs if prisma.user.create() throws — most commonly, a duplicate email 
-    // (since email is @unique in schema.prisma, trying to reuse one violates that constraint)
-    return Response.json(
-      { message: "Email already registered" }, // Clean, expected error message instead of a crash
-      { status: 409 } // HTTP 409 = Conflict — standard code for "this resource already exists"
-    );
+    // P2002 = Prisma's code for "unique value already exists" (two signups at the same moment)
+    if ((error as { code?: string }).code === "P2002") {
+      return Response.json({ message: "Email already registered" }, { status: 409 });
+    }
+    console.error("Signup failed", error);
+    return Response.json({ message: "Could not create the account. Try again." }, { status: 500 });
   }
 }
 
