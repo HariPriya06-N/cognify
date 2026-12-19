@@ -14,9 +14,6 @@ export async function POST(request: NextRequest) {
   if (Boolean(resourceId) === Boolean(noteId)) {
     return Response.json({ message: "Send either resourceId or noteId" }, { status: 400 });
   }
-    if (!(await checkAiLimit(decoded.userID, "summarize"))) {
-    return Response.json({ message: "You have reached the hourly AI limit. Try again later." }, { status: 429 });
-  }
 
   const owner = { userId: decoded.userID };
   let title: string;
@@ -39,6 +36,10 @@ export async function POST(request: NextRequest) {
 
   if (!text.trim()) {
     return Response.json({ message: "There is no text to summarize" }, { status: 400 });
+  }
+
+    if (!(await checkAiLimit(decoded.userID, "summarize"))) {
+    return Response.json({ message: "You have reached the hourly AI limit. Try again later." }, { status: 429 });
   }
 
   try {

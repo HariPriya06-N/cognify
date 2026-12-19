@@ -15,6 +15,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return Response.json({ message: "Not Found" }, { status: 404 });
   }
 
-  const indexed = await indexStaleNotes(id);
-  return Response.json({ message: "Stale notes indexed", indexed });
+  try {
+    const indexed = await indexStaleNotes(id);
+    return Response.json({ message: "Stale notes indexed", indexed });
+  } catch (err) {
+    console.error("Reindex failed", id, err);
+    return Response.json({ message: "Could not index right now" }, { status: 502 });
+  }
 }

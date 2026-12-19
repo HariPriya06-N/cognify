@@ -161,4 +161,12 @@ model Checkpoint {
   lastNote       Note?          @relation(fields: [lastNoteId], references: [id], onDelete: SetNull)
   lastItemType   CheckpointItem
   updatedAt      DateTime       @updatedAt
-}                            
+}      
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}

@@ -30,9 +30,6 @@ export async function POST(request: NextRequest) {
   if (!workspace) {
     return Response.json({ message: "Not Found" }, { status: 404 });
   }
-    if (!(await checkAiLimit(decoded.userID, "ask"))) {
-    return Response.json({ message: "You have reached the hourly AI limit. Try again later." }, { status: 429 });
-  }
 
   const noteId = typeof body?.noteId === "string" ? body.noteId : undefined;
   const resourceId = typeof body?.resourceId === "string" ? body.resourceId : undefined;
@@ -74,6 +71,10 @@ export async function POST(request: NextRequest) {
       return Response.json({ message: "Resource not found" }, { status: 404 });
     }
     resource = { id: foundResource.id };
+  }
+
+    if (!(await checkAiLimit(decoded.userID, "ask"))) {
+    return Response.json({ message: "You have reached the hourly AI limit. Try again later." }, { status: 429 });
   }
 
   try {

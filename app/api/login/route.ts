@@ -8,6 +8,9 @@ import { badRequest, readJson } from "@/lib/validate";
 // so "wrong email" takes as long as "wrong password" and the speed gives nothing away.
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
+const MAX_FAILED_LOGINS = 5; // wrong passwords allowed...
+const LOGIN_WINDOW_MS = 15 * 60 * 1000; // ...within this time (15 minutes)
+
 export async function POST(request: Request) {
   const body = await readJson(request);
   if (!body) return badRequest("Send a JSON body");
@@ -16,6 +19,19 @@ export async function POST(request: Request) {
   const password = typeof body.password === "string" ? body.password : "";
   if (!email || !password || email.length > 254 || password.length > 200) {
     return badRequest("Email and password are required");
+  }
+
+  // Too many wrong passwords for this email lately? Refuse before doing any work.
+  // This counts by email whether or not the account exists, so the lock reveals nothing.
+  const emailKey = email.toLowerCase();
+  const recentFailures = await prisma.loginAttempt.count({
+    where: { email: emailKey, createdAt: { gte: new Date(Date.now() - LOGIN_WINDOW_MS) } },
+  });
+  if (recentFailures >= MAX_FAILED_LOGINS) {
+    return Response.json(
+      { message: "Too many failed attempts. Try again in 15 minutes." },
+      { status: 429 },
+    );
   }
 
   // Capitals in the email are ignored, so accounts made before we lowercased emails still work.
@@ -27,9 +43,12 @@ export async function POST(request: Request) {
   const passwordMatch = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
 
   if (!user || !passwordMatch) {
+    await prisma.loginAttempt.create({ data: { email: emailKey } }); // remember this failure
     // One message for both cases, so nobody can find out which emails have accounts.
     return Response.json({ message: "Invalid email or password" }, { status: 401 });
   }
+
+  await prisma.loginAttempt.deleteMany({ where: { email: emailKey } }); // a good login clears the count
 
   const token = jwt.sign(
     { userID: user.id, email: user.email }, // Payload — the data embedded inside the token, identifying this user
