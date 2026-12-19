@@ -3,6 +3,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import AskAIPanel from "@/components/AskAIPanel";
 import SummarizeButton from "@/components/SummarizeButton";
+import Skeleton from "@/components/Skeleton";
+import LogoutButton from "@/components/LogoutButton";
 
 type Resource = {
   id: string;
@@ -52,16 +54,25 @@ export default function ResourceViewPage() {
   const [showNoteForm, setShowNoteForm] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [notesFailed, setNotesFailed] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const getResource = async () => {
+   const loadResource = async () => {
+    setLoadFailed(false);
+    try {
       const response = await fetch(`/api/resources/${id}`);
       if (response.status === 401) {
         router.push("/login");
         return;
       }
-      if (!response.ok) {
+      if (response.status === 404) {
         setNotFound(true);
+        return;
+      }
+      if (!response.ok) {
+        setLoadFailed(true);
         return;
       }
       const data = await response.json();
@@ -73,8 +84,13 @@ export default function ResourceViewPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ resourceId: id }),
       }).catch((error) => console.error("Checkpoint not saved", error));
-    };
-    getResource();
+    } catch {
+      setLoadFailed(true);
+    }
+  };
+
+  useEffect(() => {
+    loadResource();
   }, [id]);
 
   useEffect(() => {
@@ -87,52 +103,91 @@ export default function ResourceViewPage() {
       })
       .catch(() => {});
     const getNotes = async () => {
-      const response = await fetch(`/api/workspaces/${workspaceId}/notes`);
-      if (!response.ok) {
-        return;
+      setNotesFailed(false);
+      try {
+        const response = await fetch(`/api/workspaces/${workspaceId}/notes`);
+        if (!response.ok) {
+          setNotesFailed(true);
+          return;
+        }
+        const data = await response.json();
+        setNotes(data.getNotes.filter((n: Note) => n.resourceId === id));
+      } catch {
+        setNotesFailed(true);
       }
-      const data = await response.json();
-      setNotes(data.getNotes.filter((n: Note) => n.resourceId === id));
     };
     getNotes();
   }, [resource?.workspaceId, id]);
 
-  const handleStatusChange = async (newStatus: string) => {
-    const response = await fetch(`/api/resources/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus }),
-    });
-    if (!response.ok) {
-      alert("Could not update status");
-      return;
+    const handleStatusChange = async (newStatus: string) => {
+    setError("");
+    try {
+      const response = await fetch(`/api/resources/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        setError(data?.message || "Could not update the status");
+        return;
+      }
+      const data = await response.json();
+      setResource(data.updateResource);
+    } catch {
+      setError("Network problem. Check your connection and try again.");
     }
-    const data = await response.json();
-    setResource(data.updateResource);
   };
 
   const handleCreateNote = async () => {
-    if (!resource || !noteTitle.trim()) {
+    if (!resource || busy) {
       return;
     }
-    const response = await fetch(
-      `/api/workspaces/${resource.workspaceId}/notes`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: noteTitle, resourceId: id }),
-      },
-    );
-    if (!response.ok) {
-      alert("Could not create note");
+    setError("");
+    if (!noteTitle.trim()) {
+      setError("Enter a title for the note");
       return;
     }
-    const data = await response.json();
-    router.push(`/notes/${data.newNote.id}`);
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `/api/workspaces/${resource.workspaceId}/notes`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: noteTitle, resourceId: id }),
+        },
+      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.newNote) {
+        setError(data?.message || "Could not create the note");
+        return;
+      }
+      router.push(`/notes/${data.newNote.id}`);
+    } catch {
+      setError("Network problem. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (notFound) return <p>Resource not found</p>;
-  if (!resource) return <p>Loading ...</p>;
+  if (loadFailed) {
+    return (
+      <div>
+        <p>Could not load this resource.</p>
+        <button onClick={loadResource}>Try again</button>
+      </div>
+    );
+  }
+  if (!resource) {
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-8 w-1/3" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -145,6 +200,8 @@ export default function ResourceViewPage() {
       >
         ← Back
       </button>
+      <LogoutButton />
+      {error && <p className="text-red-600">{error}</p>}
       <h1>{resource.title}</h1>
       <p>{resource.type}</p>
       <select
@@ -160,7 +217,8 @@ export default function ResourceViewPage() {
       <div className="flex gap-6 items-start mt-4">
         <div className="w-1/4">
           <h2>Notes for this resource</h2>
-          {notes.length === 0 && <p>No notes yet</p>}
+          {notesFailed && <p>Could not load the notes.</p>}
+          {!notesFailed && notes.length === 0 && <p>No notes yet</p>}
           {notes.map((note) => (
             <div key={note.id}>
               <p>{note.title}</p>
@@ -179,7 +237,8 @@ export default function ResourceViewPage() {
                 value={noteTitle}
                 onChange={(e) => setNoteTitle(e.target.value)}
               />
-              <button onClick={handleCreateNote}>Create</button>
+              <button onClick={handleCreateNote} disabled={busy}>{busy ? "Creating..." : "Create"}</button>
+              <button onClick={() => { setShowNoteForm(false); setNoteTitle(""); setError(""); }} disabled={busy}>Cancel</button>
             </div>
           )}
         </div>

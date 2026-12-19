@@ -1,6 +1,8 @@
 "use client"
 import {useRouter} from "next/navigation";
 import {useState,useEffect} from "react";
+import Skeleton from "@/components/Skeleton";
+import LogoutButton from "@/components/LogoutButton";
 
 
 type Checkpoint={
@@ -14,7 +16,7 @@ type Checkpoint={
 type Workspace={
   id:string;
   name:string;
-  description:string;
+  description:string|null;
   createdAt: string;
   checkpoint?:Checkpoint|null;
 }
@@ -28,69 +30,123 @@ export default function Dashboard() {
   const[editName,setEditName]=useState("");
   const [editDescription,setEditDescription]=useState("");
     const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");              // message shown to the user
+  const [loadFailed,setLoadFailed]=useState(false);
+  const [busy,setBusy]=useState(false);             // true while create or save is running
   const startEdit=(ws:Workspace)=>{
     setEditingId(ws.id);
     setEditName(ws.name);
-    setEditDescription(ws.description);
+    setEditDescription(ws.description ?? "");
 
   }
 
 
-  useEffect(()=>{
-    const getWorkspace=async()=>{
+  const loadWorkspaces=async()=>{
+    setLoading(true);
+    setLoadFailed(false);
+    try{
       const response= await fetch ("/api/workspaces");
       if(response.status===401){
         router.push("/login");
         return;
       }
-      if(response.ok){
-        const data= await response.json();
-        setWorkspace(data.workspace);
+      if(!response.ok){
+        setLoadFailed(true);
+        return;
       }
+      const data= await response.json();
+      setWorkspace(data.workspace);
+    }catch{
+      setLoadFailed(true);
+    }finally{
       setLoading(false);
-    };
-    getWorkspace();
-  },[])
-  const router=useRouter();
-  const handleLogout=async()=>{
-    const resposne =await fetch("/api/logout",{
-      method :"POST",
-      headers: {"Content-Type":"application/json"},
-      
-    })
-    if(resposne.ok){
-      router.push("/login");
     }
   };
- const handleCreate=async()=>{
-  const resposne=await fetch("/api/workspaces",{
-        method : "POST",
-        headers : {"Content-Type": "application/json"},
-        body : JSON.stringify({name,description})
-  })
-  const data=await resposne.json();
-  setWorkspace([...workspace,data.workspace]);
-  setName("");
-  setDescription("");
-  setShowForm(false);
 
+  useEffect(()=>{
+    loadWorkspaces();
+  },[])
+
+
+  const router=useRouter();
+
+ const handleCreate=async()=>{
+  if(busy) return;
+  setError("");
+  setBusy(true);
+  try{
+    const response=await fetch("/api/workspaces",{
+      method : "POST",
+      headers : {"Content-Type": "application/json"},
+      body : JSON.stringify({name,description})
+    });
+    if(response.status===401){
+      router.push("/login");
+      return;
+    }
+    const data=await response.json().catch(()=>null);
+    if(!response.ok || !data?.workspace){
+      setError(data?.message || "Could not create the workspace");
+      return;
+    }
+    setWorkspace([...workspace,data.workspace]);
+    setName("");
+    setDescription("");
+    setShowForm(false);
+  }catch{
+    setError("Network problem. Check your connection and try again.");
+  }finally{
+    setBusy(false);
+  }
  }
 
  const handleEdit=async(id:string)=>{
-  const resposne= await fetch(`/api/workspaces/${id}`,{
-    method : "PUT",
-    headers : {"Content-Type":"application/json"},
-    body:JSON.stringify({name : editName,description:editDescription}),
-  });
-  const data=await resposne.json();
-  setWorkspace(workspace.map((ws)=>(ws.id === id? data : ws)));
-  setEditingId(null);
-
+  if(busy) return;
+  setError("");
+  setBusy(true);
+  try{
+    const response= await fetch(`/api/workspaces/${id}`,{
+      method : "PUT",
+      headers : {"Content-Type":"application/json"},
+      body:JSON.stringify({name : editName,description:editDescription}),
+    });
+    if(response.status===401){
+      router.push("/login");
+      return;
+    }
+    const data=await response.json().catch(()=>null);
+    if(!response.ok || !data){
+      setError(data?.message || "Could not save the changes");
+      return;
+    }
+    // keep the checkpoint: the server's answer does not include it
+    setWorkspace(workspace.map((ws)=>(ws.id === id ? {...ws,...data} : ws)));
+    setEditingId(null);
+  }catch{
+    setError("Network problem. Check your connection and try again.");
+  }finally{
+    setBusy(false);
+  }
  }
 
  const handleDelete=async (id:string)=>{
-  await fetch(`/api/workspaces/${id}`,{method: "DELETE"});
-  setWorkspace(workspace.filter((ws)=> ws.id !==id));
+  if(!window.confirm("Delete this workspace and everything in it? This cannot be undone.")) return;
+  setError("");
+  try{
+    const response=await fetch(`/api/workspaces/${id}`,{method: "DELETE"});
+    if(response.status===401){
+      router.push("/login");
+      return;
+    }
+    if(!response.ok){
+      const data=await response.json().catch(()=>null);
+      setError(data?.message || "Could not delete the workspace");
+      return;
+    }
+    setWorkspace(workspace.filter((ws)=> ws.id !==id));
+  }catch{
+    setError("Network problem. Check your connection and try again.");
+  }
  }
 
 
@@ -114,7 +170,20 @@ export default function Dashboard() {
   return(
     <>
 
-          {loading && <p>Loading...</p>}
+          {error && <p className="text-red-600 mb-2">{error}</p>}
+      {loading && (
+        <div className="space-y-3">
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      )}
+      {!loading && loadFailed && (
+        <div>
+          <p>Could not load your workspaces.</p>
+          <button onClick={loadWorkspaces}>Try again</button>
+        </div>
+      )}
       {!loading && latest && (
         <div className="border rounded p-4 mb-4">
           <h2>Continue learning</h2>
@@ -126,7 +195,7 @@ export default function Dashboard() {
       {!loading && !latest && workspace.length>0 && (
         <p>Open a resource or edit a note to see it here.</p>
       )}
-      {!loading && workspace.length===0 && (
+      {!loading && !loadFailed && workspace.length===0 && (
         <p>Create your first Workspace to get started.</p>
       )}
 
@@ -136,7 +205,7 @@ export default function Dashboard() {
       <div>
         <input value={editName} onChange={(e) => setEditName(e.target.value)} />
         <input value={editDescription} onChange={(e) => setEditDescription(e.target.value)} />
-        <button onClick={() => handleEdit(ws.id)}>Save</button>
+        <button onClick={() => handleEdit(ws.id)} disabled={busy}>Save</button>
         <button onClick={() => setEditingId(null)}>Cancel</button>
       </div>
     ) : (
@@ -150,14 +219,15 @@ export default function Dashboard() {
     )}
   </div>
 ))}
-      <button onClick={handleLogout}>Logout</button>
+      <LogoutButton />
       <button onClick={()=>{setShowForm(true)}}>+ New Workspace</button>
       
      {showForm && (
       <div>
         <input value={name} onChange={(e)=> setName(e.target.value)}></input>
         <input value={description} onChange={(e)=>setDescription(e.target.value)}></input>
-        <button onClick={handleCreate}>Create</button>
+        <button onClick={handleCreate} disabled={busy}>{busy ? "Creating..." : "Create"}</button>
+        <button onClick={()=>{setShowForm(false); setName(""); setDescription(""); setError("");}}>Cancel</button>
       </div>
      )}
 

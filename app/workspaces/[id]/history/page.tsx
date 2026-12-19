@@ -2,6 +2,8 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import AskAIPanel from "@/components/AskAIPanel";
+import Skeleton from "@/components/Skeleton";
+import LogoutButton from "@/components/LogoutButton";
 
 type Chat = {
   id: string;
@@ -32,30 +34,33 @@ export default function ChatHistoryPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
 
-  useEffect(() => {
-    const getChats = async () => {
-      try {
-        const response = await fetch(
-          `/api/ai/conversations?workspaceId=${id}${noteId ? `&noteId=${noteId}` : ""}${resourceId ? `&resourceId=${resourceId}` : ""}`,
-        );
-        if (response.status === 401) {
-          router.push("/login");
-          return;
-        }
-        if (!response.ok) {
-          setFailed(true);
-          return;
-        }
-        const data = await response.json();
-        setChats(data.conversations);
-        setSelectedId(data.conversations[0]?.id ?? null);
-      } catch {
-        setFailed(true);
-      } finally {
-        setLoading(false);
+   const loadChats = async () => {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const response = await fetch(
+        `/api/ai/conversations?workspaceId=${id}${noteId ? `&noteId=${noteId}` : ""}${resourceId ? `&resourceId=${resourceId}` : ""}`,
+      );
+      if (response.status === 401) {
+        router.push("/login");
+        return;
       }
-    };
-    getChats();
+      if (!response.ok) {
+        setFailed(true);
+        return;
+      }
+      const data = await response.json();
+      setChats(data.conversations);
+      setSelectedId(data.conversations[0]?.id ?? null);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadChats();
   }, [id, noteId, resourceId]);
 
     useEffect(() => {
@@ -67,8 +72,22 @@ export default function ChatHistoryPage() {
       .catch(() => {});
   }, [id]);
 
-  if (loading) return <p>Loading ...</p>;
-  if (failed) return <p>Could not load your chats.</p>;
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-8 w-1/3" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    );
+  }
+  if (failed) {
+    return (
+      <div>
+        <p>Could not load your chats.</p>
+        <button onClick={loadChats}>Try again</button>
+      </div>
+    );
+  }
 
   const selected = chats.find((c) => c.id === selectedId);
   const backLink = noteId
@@ -85,6 +104,7 @@ export default function ChatHistoryPage() {
   return (
     <div>
       <button onClick={() => router.push(backLink)}>← Back</button>
+      <LogoutButton />
       <h1>Chat history</h1>
       <p>{scopeText}</p>
       {chats.length === 0 && <p>No chats yet. Ask the AI a question first.</p>}

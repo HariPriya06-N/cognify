@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useState,useEffect } from "react";
+import Skeleton from "@/components/Skeleton";
 
 type Notes={
     id:string;
@@ -20,48 +21,87 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
     const router=useRouter();
     const [title,setTitle]=useState("");
     const [showForm,setShowForm]=useState(false);
+    const [loading,setLoading]=useState(true);
+    const [loadFailed,setLoadFailed]=useState(false);
+    const [error,setError]=useState("");
+    const [busy,setBusy]=useState(false);
     
-   
-    useEffect(()=>{
-        const getNotes=async()=>{
+     const loadNotes=async()=>{
+        setLoading(true);
+        setLoadFailed(false);
+        try{
             const response=await fetch(`/api/workspaces/${workspaceId}/notes`);
             if(response.status===401){
                 router.push("/login");
                 return;
             }
             if(!response.ok){
+                setLoadFailed(true);
                 return;
             }
-
             const data=await response.json();
             setNotes(data.getNotes);
+        }catch{
+            setLoadFailed(true);
+        }finally{
+            setLoading(false);
+        }
+    };
 
-        };
-        getNotes();
-
+    useEffect(()=>{
+        loadNotes();
     },[workspaceId])
 
-    const handleCreate=async()=>{
-         if(!title.trim()){
+        const handleCreate=async()=>{
+        if(busy) return;
+        setError("");
+        if(!title.trim()){
+            setError("Enter a title");
             return;
         }
-        const response=await fetch(`/api/workspaces/${workspaceId}/notes`,{
-            method:"POST",
-            headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({title})
-        })
-        if(!response.ok){
-            return;
+        setBusy(true);
+        try{
+            const response=await fetch(`/api/workspaces/${workspaceId}/notes`,{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({title})
+            });
+            if(response.status===401){
+                router.push("/login");
+                return;
+            }
+            const data=await response.json().catch(()=>null);
+            if(!response.ok || !data?.newNote){
+                setError(data?.message || "Could not create the note");
+                return;
+            }
+            router.push(`/notes/${data.newNote.id}`);
+        }catch{
+            setError("Network problem. Check your connection and try again.");
+        }finally{
+            setBusy(false);
         }
-         const data=await response.json();
-         router.push(`/notes/${data.newNote.id}`);
     }
 
 
     return(
         <>
         <h2>Notes</h2>
-        {notes.length===0 && <p>No Notes Available</p>}
+        {loading && (
+            <div className="space-y-2">
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-16 w-full" />
+            </div>
+        )}
+        {!loading && loadFailed && (
+            <div>
+                <p>Could not load the notes.</p>
+                <button onClick={loadNotes}>Try again</button>
+            </div>
+        )}
+        {!loading && !loadFailed && notes.length===0 && (
+            <p>No notes yet. Create your first one with the button below.</p>
+        )}
         {notes.map((note)=>(
             <div key={note.id}>
                 <p>{note.title}</p>
@@ -75,7 +115,9 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
         {showForm && (
             <div>
                 <input placeholder="Title" value={title} onChange={(e)=>setTitle(e.target.value)} />
-                <button onClick={handleCreate}>Create</button>
+                {error && <p className="text-red-600">{error}</p>}
+                <button onClick={handleCreate} disabled={busy}>{busy ? "Creating..." : "Create"}</button>
+                <button onClick={()=>{setShowForm(false); setTitle(""); setError("");}} disabled={busy}>Cancel</button>
             </div>
         )}
         </>

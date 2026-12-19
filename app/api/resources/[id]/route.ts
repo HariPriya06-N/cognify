@@ -15,21 +15,14 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
         return Response.json({message:"Not Authorized"},{status:401})
     }
 
-      const getResource=await prisma.resource.findUnique({
-        where: {id:id}
+         // one question instead of two: the resource, and only if its workspace is mine
+    const getResource=await prisma.resource.findFirst({
+        where: {id:id, workspace:{userId:decoded.userID}}
     })
 
     if(!getResource){
         return Response.json({message:"Not Found"},{status:404})
     }
-
-    const getWorkspace= await prisma.workspace.findUnique({
-    where : {id :getResource.workspaceId},
-  });
-
-  if(!getWorkspace|| getWorkspace.userId !== decoded.userID){
-    return Response.json({message : "Not Found"}, {status : 404});
-  }
 
  let signedUrl = null;
 if (getResource.type === "PDF") {
