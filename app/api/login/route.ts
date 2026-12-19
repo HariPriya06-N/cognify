@@ -24,6 +24,10 @@ export async function POST(request: Request) {
   // Too many wrong passwords for this email lately? Refuse before doing any work.
   // This counts by email whether or not the account exists, so the lock reveals nothing.
   const emailKey = email.toLowerCase();
+  // Old failures no longer count, so remove this email's expired rows (keeps the table small).
+  await prisma.loginAttempt.deleteMany({
+    where: { email: emailKey, createdAt: { lt: new Date(Date.now() - LOGIN_WINDOW_MS) } },
+  });
   const recentFailures = await prisma.loginAttempt.count({
     where: { email: emailKey, createdAt: { gte: new Date(Date.now() - LOGIN_WINDOW_MS) } },
   });

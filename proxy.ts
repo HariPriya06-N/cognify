@@ -8,7 +8,7 @@ export function proxy(request:NextRequest){
         return NextResponse.redirect(new URL("/login", request.url));
     }
     try{
-        jwt.verify(token,process.env.JWT_SECRET!);
+        jwt.verify(token,process.env.JWT_SECRET!,{algorithms:["HS256"]});
         return NextResponse.next();
     }
     catch{
@@ -18,5 +18,5 @@ export function proxy(request:NextRequest){
     
 }
 export const config={
-    matcher:["/dashboard/:path*","/resources/:path*"],
+    matcher:["/dashboard/:path*","/resources/:path*","/workspaces/:path*","/notes/:path*"],
 };
