@@ -5,7 +5,17 @@ import NotesTab from "@/components/NotesTab";
 import AskAIPanel from "@/components/AskAIPanel";
 import SummarizeButton from "@/components/SummarizeButton";
 import Skeleton from "@/components/Skeleton";
-import LogoutButton from "@/components/LogoutButton";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
+import {
+  inputClass,
+  selectClass,
+  primaryBtn,
+  secondaryBtn,
+  dangerBtn,
+  bannerError,
+  bannerNotice,
+} from "@/components/ui";
 
 type Workspace = {
   id: string;
@@ -22,9 +32,22 @@ type Resource = {
   status: string;
   _count?: { chunks: number };
 };
+
+const typeLabel: Record<string, string> = {
+  PDF: "PDF",
+  VIDEO: "Video",
+  ARTICLE: "Article",
+};
+
+const tabClass = (on: boolean) =>
+  `min-h-11 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 lg:flex-none lg:px-6 ${
+    on ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink"
+  }`;
+
 export default function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const toast = useToast();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [resources, setResources] = useState<Resource[]>([]);
@@ -41,12 +64,15 @@ export default function WorkspacePage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [resourcesLoading, setResourcesLoading] = useState(true);
   const [resourcesFailed, setResourcesFailed] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Resource | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [showAskMobile, setShowAskMobile] = useState(false); // phones: show the AI panel instead of the tabs
   const searchParams = useSearchParams();
-    const highlightId = searchParams.get("highlight");
+  const highlightId = searchParams.get("highlight");
   const [activeTab, setActiveTab] = useState(
     searchParams.get("tab") || "resources",
   );
-   const loadWorkspace = async () => {
+  const loadWorkspace = async () => {
     setLoadFailed(false);
     try {
       const response = await fetch(`/api/workspaces/${id}`);
@@ -95,12 +121,22 @@ export default function WorkspacePage() {
     loadResources();
   }, [id]);
 
-  if (notFound) return <p>Workspace not found</p>;
+  if (notFound) {
+    return (
+      <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-8 text-center shadow-card">
+        <p className="text-lg font-semibold">Workspace not found</p>
+        <p className="mt-1 text-sm text-muted">It may have been deleted.</p>
+        <button onClick={() => router.push("/dashboard")} className={`${primaryBtn} mt-4`}>
+          Back to dashboard
+        </button>
+      </div>
+    );
+  }
   if (loadFailed) {
     return (
-      <div>
-        <p>Could not load this workspace.</p>
-        <button onClick={loadWorkspace}>Try again</button>
+      <div className="flex flex-col gap-3 rounded-xl border border-danger-line bg-danger-bg p-4 text-danger-ink sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm">Could not load this workspace.</p>
+        <button onClick={loadWorkspace} className={secondaryBtn}>Try again</button>
       </div>
     );
   }
@@ -173,6 +209,7 @@ export default function WorkspacePage() {
       }
       setResources((prev) => [...prev, data.newResource]);
       resetForm();
+      toast.success("Resource added");
       if (data.indexing === "no_text") {
         setNotice("Saved, but no readable text was found (for example a scanned PDF, or a page that needs JavaScript). The AI cannot answer from it.");
       } else if (data.indexing === "failed") {
@@ -205,10 +242,8 @@ export default function WorkspacePage() {
     }
   };
 
+  // the "are you sure?" question is the ConfirmDialog below; this runs after the user says yes
   const handleDelete = async (resourceId: string) => {
-    if (!window.confirm("Delete this resource? This cannot be undone.")) {
-      return;
-    }
     setError("");
     try {
       const response = await fetch(`/api/resources/${resourceId}`, {
@@ -220,9 +255,18 @@ export default function WorkspacePage() {
         return;
       }
       setResources((prev) => prev.filter((r) => r.id !== resourceId));
+      toast.success("Resource deleted");
     } catch {
       setError("Network problem. Check your connection and try again.");
     }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    await handleDelete(deleteTarget.id);
+    setDeleting(false);
+    setDeleteTarget(null);
   };
 
   const startEdit = (r: Resource) => {
@@ -250,134 +294,248 @@ export default function WorkspacePage() {
       const data = await response.json();
       setResources((prev) => prev.map((r) => (r.id === resourceId ? data.updateResource : r)));
       setEditingId(null);
+      toast.success("Title saved");
     } catch {
       setError("Network problem. Check your connection and try again.");
     }
   };
-   const handleOpen = (r: Resource) => {
+  const handleOpen = (r: Resource) => {
     router.push(`/resources/${r.id}`);
   };
 
   return (
-    <div>
-      <button onClick={() => router.push("/dashboard")}>← Back</button>
-      <LogoutButton />
-      <h1>{workspace.name}</h1>
-      <p>{workspace.description}</p>
-      <div className="flex gap-6 items-start">
-       <div className="w-1/3 sticky top-4">
-        <button onClick={() => setActiveTab("resources")}>Resources</button>
-        <button onClick={() => setActiveTab("notes")}>Notes</button>
-
-        {activeTab === "resources" && (
-          <>
-            <h2>Resources</h2>
-            {error && <p className="text-red-600">{error}</p>}
-            {notice && <p className="text-amber-700">{notice}</p>}
-            {resourcesLoading && (
-              <div className="space-y-2">
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
-              </div>
-            )}
-            {!resourcesLoading && resourcesFailed && (
-              <div>
-                <p>Could not load the resources.</p>
-                <button onClick={loadResources}>Try again</button>
-              </div>
-            )}
-            {!resourcesLoading && !resourcesFailed && resources.length === 0 && (
-              <p>No resources yet. Add your first one with the button below.</p>
-            )}
-            {resources.map((r) => (
-              <div
-                key={r.id}
-                className={
-                  r.id === highlightId
-                    ? "bg-yellow-100 border-2 border-yellow-500 rounded p-2"
-                    : ""
-                }
-              >
-                {editingId === r.id ? (
-                  <>
-                    <input
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                    />
-                    <button onClick={() => handleEdit(r.id)}>Save</button>
-                    <button onClick={() => setEditingId(null)}>Cancel</button>
-                  </>
-                ) : (
-                  <>
-                    <p>
-                      {r.type}-{r.title}
-                    </p>
-                    <button onClick={() => handleOpen(r)}>Open</button>
-                    <button onClick={() => startEdit(r)}>Edit</button>
-                  </>
-                )}
-                <select
-                  value={r.status}
-                  onChange={(e) => handleStatusChange(r.id, e.target.value)}
-                >
-                  <option value="NOT_STARTED">Not Started</option>
-                  <option value="IN_PROGRESS">In Progress</option>
-                  <option value="DONE">Done</option>
-                </select>
-                <button onClick={() => handleDelete(r.id)}>Delete</button>
-                {r.type !== "VIDEO" && <SummarizeButton resourceId={r.id} />}
-                {r.type !== "VIDEO" && r._count && (
-                  <p className="text-sm">
-                    {r._count.chunks > 0
-                      ? "Searchable by AI"
-                      : "Not searchable by AI (no readable text found)"}
-                  </p>
-                )}
-              </div>
-            ))}
-            <button onClick={() => setShowForm(true)}>+ Add a Resource</button>
-            {showForm && (
-              <div>
-                <input
-                  placeholder="Title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                ></input>
-                <select value={type} onChange={(e) => setType(e.target.value)}>
-                  <option value="ARTICLE">Article</option>
-                  <option value="VIDEO">Video</option>
-                  <option value="PDF">PDF</option>
-                </select>
-                {type === "PDF" ? (
-                  <input
-                    key="pdf-file"
-                    type="file"
-                    accept="application/pdf"
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                  />
-                ) : (
-                  <input
-                    key="link-url"
-                    placeholder="Link"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                  />
-                )}
-                <button onClick={handleCreate} disabled={submitting}>
-                  {submitting ? "Creating..." : "Create"}
-                </button>
-                <button onClick={resetForm} disabled={submitting}>Cancel</button>
-              </div>
-            )}
-          </>
+    <div className="space-y-6">
+      <div>
+        <button
+          onClick={() => router.push("/dashboard")}
+          className="min-h-11 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+        >
+          ← Back
+        </button>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{workspace.name}</h1>
+        {workspace.description && (
+          <p className="mt-1 text-base text-muted">{workspace.description}</p>
         )}
+      </div>
 
-        {activeTab === "notes" && <NotesTab workspaceId={id}></NotesTab>}
+      <div role="tablist" className="flex w-full gap-1 rounded-xl border border-line bg-sidebar p-1 lg:w-fit">
+        <button
+          role="tab"
+          aria-selected={activeTab === "resources" && !showAskMobile}
+          onClick={() => { setActiveTab("resources"); setShowAskMobile(false); }}
+          className={tabClass(activeTab === "resources" && !showAskMobile)}
+        >
+          Resources
+        </button>
+        <button
+          role="tab"
+          aria-selected={activeTab === "notes" && !showAskMobile}
+          onClick={() => { setActiveTab("notes"); setShowAskMobile(false); }}
+          className={tabClass(activeTab === "notes" && !showAskMobile)}
+        >
+          Notes
+        </button>
+        <button
+          role="tab"
+          aria-selected={showAskMobile}
+          onClick={() => setShowAskMobile(true)}
+          className={`${tabClass(showAskMobile)} lg:hidden`}
+        >
+          Ask AI
+        </button>
       </div>
-      <div className="w-1/3">
-        <AskAIPanel workspaceId={id} workspaceName={workspace.name} />
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:items-start">
+        <div className={`min-w-0 space-y-4 ${showAskMobile ? "hidden lg:block" : ""}`}>
+          {activeTab === "resources" && (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold">Resources</h2>
+                <button onClick={() => setShowForm(true)} className={primaryBtn}>+ Add a Resource</button>
+              </div>
+              {error && <p role="alert" className={bannerError}>{error}</p>}
+              {notice && <p role="status" className={bannerNotice}>{notice}</p>}
+
+              {showForm && (
+                <form
+                  noValidate
+                  onSubmit={(e) => { e.preventDefault(); handleCreate(); }}
+                  className="space-y-4 rounded-xl border border-line bg-surface p-5 shadow-card"
+                >
+                  <h3 className="text-lg font-semibold">Add a resource</h3>
+                  <div>
+                    <label htmlFor="res-title" className="mb-1 block text-sm font-medium">Title</label>
+                    <input
+                      id="res-title"
+                      autoFocus
+                      placeholder="Title"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                    <div>
+                      <label htmlFor="res-type" className="mb-1 block text-sm font-medium">Type</label>
+                      <select
+                        id="res-type"
+                        value={type}
+                        onChange={(e) => setType(e.target.value)}
+                        className={`${selectClass} w-full`}
+                      >
+                        <option value="ARTICLE">Article</option>
+                        <option value="VIDEO">Video</option>
+                        <option value="PDF">PDF</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="res-source" className="mb-1 block text-sm font-medium">
+                        {type === "PDF" ? "PDF file" : "Link"}
+                      </label>
+                      {type === "PDF" ? (
+                        <input
+                          id="res-source"
+                          key="pdf-file"
+                          type="file"
+                          accept="application/pdf"
+                          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                          className="block w-full text-sm text-muted file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-accent-soft file:px-4 file:text-sm file:font-semibold file:text-accent-ink"
+                        />
+                      ) : (
+                        <input
+                          id="res-source"
+                          key="link-url"
+                          placeholder="Link"
+                          value={url}
+                          onChange={(e) => setUrl(e.target.value)}
+                          className={inputClass}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" onClick={resetForm} disabled={submitting} className={secondaryBtn}>Cancel</button>
+                    <button type="submit" disabled={submitting} className={primaryBtn}>
+                      {submitting ? "Creating..." : "Create"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {resourcesLoading && (
+                <div className="space-y-3">
+                  <Skeleton className="h-28 w-full" />
+                  <Skeleton className="h-28 w-full" />
+                </div>
+              )}
+              {!resourcesLoading && resourcesFailed && (
+                <div className="flex flex-col gap-3 rounded-xl border border-danger-line bg-danger-bg p-4 text-danger-ink sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm">Could not load the resources.</p>
+                  <button onClick={loadResources} className={secondaryBtn}>Try again</button>
+                </div>
+              )}
+              {!resourcesLoading && !resourcesFailed && resources.length === 0 && (
+                <div className="rounded-xl border border-dashed border-line-strong bg-surface p-8 text-center">
+                  <p className="text-base font-semibold">No resources yet.</p>
+                  <p className="mt-1 text-sm text-muted">Add your first PDF, article or video with the + Add a Resource button.</p>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                {resources.map((r) => (
+                  <div
+                    key={r.id}
+                    className={`rounded-xl border bg-surface p-4 shadow-card ${
+                      r.id === highlightId ? "border-accent ring-2 ring-accent" : "border-line"
+                    }`}
+                  >
+                    {editingId === r.id ? (
+                      <form
+                        noValidate
+                        onSubmit={(e) => { e.preventDefault(); handleEdit(r.id); }}
+                        className="flex flex-col gap-2 sm:flex-row"
+                      >
+                        <input
+                          autoFocus
+                          aria-label="Resource title"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          className={inputClass}
+                        />
+                        <div className="flex gap-2">
+                          <button type="submit" className={`${primaryBtn} flex-1`}>Save</button>
+                          <button type="button" onClick={() => setEditingId(null)} className={secondaryBtn}>Cancel</button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex items-start gap-3">
+                        <span className="mt-0.5 shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent-ink">
+                          {typeLabel[r.type] ?? r.type}
+                        </span>
+                        <p className="min-w-0 flex-1 break-words text-base font-semibold">{r.title}</p>
+                      </div>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {editingId !== r.id && (
+                        <>
+                          <button onClick={() => handleOpen(r)} className={secondaryBtn}>Open</button>
+                          <button onClick={() => startEdit(r)} className={secondaryBtn}>Edit</button>
+                        </>
+                      )}
+                      <select
+                        aria-label="Status"
+                        value={r.status}
+                        onChange={(e) => handleStatusChange(r.id, e.target.value)}
+                        className={selectClass}
+                      >
+                        <option value="NOT_STARTED">Not Started</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="DONE">Done</option>
+                      </select>
+                      <button onClick={() => setDeleteTarget(r)} className={`${dangerBtn} ml-auto`}>Delete</button>
+                    </div>
+
+                    {r.type !== "VIDEO" && (
+                      <div className="mt-3 space-y-2 border-t border-line pt-3">
+                        {r._count && (
+                          <p
+                            className={`text-sm font-medium ${
+                              r._count.chunks > 0 ? "text-ok-ink" : "text-warn-ink"
+                            }`}
+                          >
+                            {r._count.chunks > 0
+                              ? "Searchable by AI"
+                              : "Not searchable by AI (no readable text found)"}
+                          </p>
+                        )}
+                        <SummarizeButton resourceId={r.id} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {activeTab === "notes" && <NotesTab workspaceId={id}></NotesTab>}
+        </div>
+
+        <div className={`min-w-0 lg:sticky lg:top-20 ${showAskMobile ? "" : "hidden lg:block"}`}>
+          <AskAIPanel workspaceId={id} workspaceName={workspace.name} />
+        </div>
       </div>
-    </div>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete this resource?"
+        message={`"${deleteTarget?.title ?? ""}" and its searchable text will be deleted. This cannot be undone.`}
+        confirmLabel="Delete resource"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

@@ -63,6 +63,7 @@ export async function GET(request : NextRequest){
             name: true,
             description : true,
             createdAt: true,
+            _count : { select : { resources : true, notes : true } },
             checkpoint : {
                 select : {
                     lastItemType : true,

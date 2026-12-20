@@ -1,9 +1,9 @@
-
 "use client";
-import { useParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useState,useEffect } from "react";
 import Skeleton from "@/components/Skeleton";
+import { useToast } from "@/components/ToastProvider";
+import { inputClass, primaryBtn, secondaryBtn, bannerError } from "@/components/ui";
 
 type Notes={
     id:string;
@@ -19,13 +19,14 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
 
     const [notes,setNotes]=useState<Notes[]>([]);
     const router=useRouter();
+    const toast=useToast();
     const [title,setTitle]=useState("");
     const [showForm,setShowForm]=useState(false);
     const [loading,setLoading]=useState(true);
     const [loadFailed,setLoadFailed]=useState(false);
     const [error,setError]=useState("");
     const [busy,setBusy]=useState(false);
-    
+
      const loadNotes=async()=>{
         setLoading(true);
         setLoadFailed(false);
@@ -75,6 +76,7 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
                 setError(data?.message || "Could not create the note");
                 return;
             }
+            toast.success("Note created");
             router.push(`/notes/${data.newNote.id}`);
         }catch{
             setError("Network problem. Check your connection and try again.");
@@ -85,42 +87,66 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
 
 
     return(
-        <>
-        <h2>Notes</h2>
+        <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">Notes</h2>
+            <button onClick={()=>setShowForm(true)} className={primaryBtn}>+ New Note</button>
+        </div>
+
+        {showForm && (
+            <form
+                noValidate
+                onSubmit={(e)=>{ e.preventDefault(); handleCreate(); }}
+                className="space-y-4 rounded-xl border border-line bg-surface p-5 shadow-card"
+            >
+                <div>
+                    <label htmlFor="note-title" className="mb-1 block text-sm font-medium">Note title</label>
+                    <input id="note-title" autoFocus placeholder="Title" value={title} onChange={(e)=>setTitle(e.target.value)} className={inputClass} />
+                </div>
+                {error && <p role="alert" className={bannerError}>{error}</p>}
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" onClick={()=>{setShowForm(false); setTitle(""); setError("");}} disabled={busy} className={secondaryBtn}>Cancel</button>
+                    <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Creating..." : "Create"}</button>
+                </div>
+            </form>
+        )}
+
         {loading && (
-            <div className="space-y-2">
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
+            <div className="space-y-3">
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
             </div>
         )}
         {!loading && loadFailed && (
-            <div>
-                <p>Could not load the notes.</p>
-                <button onClick={loadNotes}>Try again</button>
+            <div className="flex flex-col gap-3 rounded-xl border border-danger-line bg-danger-bg p-4 text-danger-ink sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm">Could not load the notes.</p>
+                <button onClick={loadNotes} className={secondaryBtn}>Try again</button>
             </div>
         )}
         {!loading && !loadFailed && notes.length===0 && (
-            <p>No notes yet. Create your first one with the button below.</p>
-        )}
-        {notes.map((note)=>(
-            <div key={note.id}>
-                <p>{note.title}</p>
-                <p className="line-clamp-2">{note.content}</p>
-                {note.resource && <p>Linked to: {note.resource.title}</p> }
-                <button onClick={()=>{router.push(`/notes/${note.id}`)}}>Open Notes</button>
+            <div className="rounded-xl border border-dashed border-line-strong bg-surface p-8 text-center">
+                <p className="text-base font-semibold">No notes yet.</p>
+                <p className="mt-1 text-sm text-muted">Create your first one with the + New Note button.</p>
             </div>
+        )}
 
-        ))}
-        <button onClick={()=>setShowForm(true)}>+ New Note</button>
-        {showForm && (
-            <div>
-                <input placeholder="Title" value={title} onChange={(e)=>setTitle(e.target.value)} />
-                {error && <p className="text-red-600">{error}</p>}
-                <button onClick={handleCreate} disabled={busy}>{busy ? "Creating..." : "Create"}</button>
-                <button onClick={()=>{setShowForm(false); setTitle(""); setError("");}} disabled={busy}>Cancel</button>
-            </div>
-        )}
-        </>
+        <div className="space-y-3">
+            {notes.map((note)=>(
+                <div key={note.id} className="rounded-xl border border-line bg-surface p-4 shadow-card">
+                    <p className="text-base font-semibold">{note.title}</p>
+                    <p className="mt-1 line-clamp-2 text-sm text-muted">{note.content}</p>
+                    {note.resource && (
+                        <p className="mt-2 inline-block rounded-md bg-accent-soft px-2 py-0.5 text-sm text-accent-ink">
+                            Linked to: {note.resource.title}
+                        </p>
+                    )}
+                    <div className="mt-3">
+                        <button onClick={()=>{router.push(`/notes/${note.id}`)}} className={secondaryBtn}>Open note</button>
+                    </div>
+                </div>
+            ))}
+        </div>
+        </div>
     )
 
 }

@@ -1,6 +1,14 @@
 "use client";
 import {useState} from "react";
 import {useRouter} from "next/navigation";
+import Link from "next/link";
+import AuthLayout from "@/components/AuthLayout";
+
+const labelClass = "mb-1 block text-sm font-medium";
+const inputClass =
+    "min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-base text-ink placeholder:text-muted";
+const buttonClass =
+    "min-h-11 rounded-lg bg-accent px-4 text-base font-semibold text-white transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60";
 
 export default function Login(){
     const [email,setEmail]=useState("");
@@ -33,13 +41,40 @@ export default function Login(){
     };
 
     return(
-        <>
-        <div className="flex flex-col gap-2">
-            <input type="email" value={email} onChange={(e)=> setEmail(e.target.value)} placeholder="Enter email" className="border border-gray-400 px-2 py-1 block mb-2 text-black w-64 h-8"></input>
-            <input type="password" value={password} onChange={(e)=>setPassword(e.target.value)}  placeholder="Enter password"className="border border-gray-400 px-2 py-1 block mb-2 text-black w-64 h-8"></input>
-            {error && <p className="text-red-500">{error}</p>}
-            <button onClick={handleLogin} disabled={loading}>{loading ? "Logging in..." : "Login"}</button>
-        </div>
-        </>
+        <AuthLayout
+            title="Welcome back"
+            subtitle="Log in to continue learning."
+            footer={
+                <>
+                    New to Cognify?{" "}
+                    <Link href="/signup" className="font-semibold text-accent-ink underline">
+                        Create an account
+                    </Link>
+                </>
+            }
+        >
+            <form
+                noValidate
+                onSubmit={(e)=>{ e.preventDefault(); handleLogin(); }}
+                className="flex flex-col gap-4"
+            >
+                <div>
+                    <label htmlFor="email" className={labelClass}>Email</label>
+                    <input id="email" type="email" autoComplete="email" value={email} onChange={(e)=> setEmail(e.target.value)} placeholder="Enter email" className={inputClass} />
+                </div>
+                <div>
+                    <label htmlFor="password" className={labelClass}>Password</label>
+                    <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e)=>setPassword(e.target.value)} placeholder="Enter password" className={inputClass} />
+                </div>
+                {error && (
+                    <p role="alert" className="rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-sm text-danger-ink">
+                        {error}
+                    </p>
+                )}
+                <button type="submit" disabled={loading} className={buttonClass}>
+                    {loading ? "Logging in..." : "Login"}
+                </button>
+            </form>
+        </AuthLayout>
     )
 }

@@ -1,8 +1,14 @@
 "use client";
 import {useState} from "react";
 import {useRouter} from "next/navigation";
+import Link from "next/link";
+import AuthLayout from "@/components/AuthLayout";
 
-
+const labelClass = "mb-1 block text-sm font-medium";
+const inputClass =
+    "min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-base text-ink placeholder:text-muted";
+const buttonClass =
+    "min-h-11 rounded-lg bg-accent px-4 text-base font-semibold text-white transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60";
 
 export default function SignUp(){
     const [email,setEmail]=useState("");
@@ -39,23 +45,57 @@ export default function SignUp(){
             setLoading(false);
         }
     };
-    
+
     return(
-        <>
-       <div className="flex flex-col gap-2">
-         <input type="email" value={email} onChange={(e)=>setEmail(e.target.value)}  placeholder="Enter email"className="border border-gray-400 px-2 py-1 block mb-2 text-black w-64 h-8"></input>
-        <input type="password" value={password} onChange={(e)=> setPassword(e.target.value)}  placeholder="Enter password"className="border border-gray-400 px-2 py-1 block mb-2 text-black w-64 h-8"></input>
-        <ul className="text-sm">
-            {rules.map((r)=>(
-                <li key={r.text}>{r.ok ? "✓" : "✗"} {r.text}</li>
-            ))}
-        </ul>
-        {error && <p className="text-red-600 text-sm">{error}</p>}
-        <p className="text-xs w-64">
-            Cognify uses Google&apos;s Gemini API on its free tier. The text of your notes, PDFs and links, and your questions, are sent to Google to answer them. On the free tier, Google may use this content, and reviewers may read it, to improve its products. Please do not add sensitive, confidential or personal information. Your files are stored with Supabase.
-        </p>
-        <button onClick={handleSignup} disabled={loading}>{loading ? "Creating..." : "Sign Up"}</button>
-       </div>
-        </>
+        <AuthLayout
+            title="Create your account"
+            subtitle="Start keeping your learning in one place."
+            footer={
+                <>
+                    Already have an account?{" "}
+                    <Link href="/login" className="font-semibold text-accent-ink underline">
+                        Log in
+                    </Link>
+                </>
+            }
+        >
+            <form
+                noValidate
+                onSubmit={(e)=>{ e.preventDefault(); handleSignup(); }}
+                className="flex flex-col gap-4"
+            >
+                <div>
+                    <label htmlFor="email" className={labelClass}>Email</label>
+                    <input id="email" type="email" autoComplete="email" value={email} onChange={(e)=>setEmail(e.target.value)} placeholder="Enter email" className={inputClass} />
+                </div>
+                <div>
+                    <label htmlFor="password" className={labelClass}>Password</label>
+                    <input id="password" type="password" autoComplete="new-password" value={password} onChange={(e)=> setPassword(e.target.value)} placeholder="Enter password" className={inputClass} />
+                </div>
+                <ul className="space-y-1 text-sm">
+                    {rules.map((r)=>(
+                        <li key={r.text} className={r.ok ? "text-ok-ink" : "text-muted"}>
+                            {r.ok ? "✓" : "✗"} {r.text}
+                        </li>
+                    ))}
+                </ul>
+                {error && (
+                    <p role="alert" className="rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-sm text-danger-ink">
+                        {error}
+                    </p>
+                )}
+                <div className="rounded-lg border border-warn-line bg-warn-bg p-3 text-sm leading-6 text-warn-ink">
+                    <p>
+                        Cognify uses Google&apos;s Gemini API on its free tier. The text of your notes, PDFs and links, and your questions, are sent to Google to answer them. On the free tier, Google may use this content, and reviewers may read it, to improve its products. Please do not add sensitive, confidential or personal information. Your files are stored with Supabase.
+                    </p>
+                    <p className="mt-2">
+                        <Link href="/privacy" className="font-semibold underline">Read the privacy page</Link>
+                    </p>
+                </div>
+                <button type="submit" disabled={loading} className={buttonClass}>
+                    {loading ? "Creating..." : "Sign Up"}
+                </button>
+            </form>
+        </AuthLayout>
     )
 }
