@@ -3,7 +3,8 @@ import { useRouter } from "next/navigation";
 import { useState,useEffect } from "react";
 import Skeleton from "@/components/Skeleton";
 import { useToast } from "@/components/ToastProvider";
-import { inputClass, primaryBtn, secondaryBtn, bannerError } from "@/components/ui";
+import { inputClass, primaryBtn, secondaryBtn, dangerBtn, bannerError } from "@/components/ui";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 type Notes={
     id:string;
@@ -26,6 +27,8 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
     const [loadFailed,setLoadFailed]=useState(false);
     const [error,setError]=useState("");
     const [busy,setBusy]=useState(false);
+    const [deleteTarget,setDeleteTarget]=useState<Notes|null>(null);
+    const [deleting,setDeleting]=useState(false);
 
      const loadNotes=async()=>{
         setLoading(true);
@@ -52,6 +55,33 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
     useEffect(()=>{
         loadNotes();
     },[workspaceId])
+
+    const handleDelete=async(noteId:string)=>{
+        try{
+            const response=await fetch(`/api/notes/${noteId}`,{method:"DELETE"});
+            if(response.status===401){
+                router.push("/login");
+                return;
+            }
+            if(!response.ok){
+                const data=await response.json().catch(()=>null);
+                toast.error(data?.message || "Could not delete the note");
+                return;
+            }
+            setNotes((prev)=>prev.filter((n)=>n.id!==noteId));
+            toast.success("Note deleted");
+        }catch{
+            toast.error("Network problem. Check your connection and try again.");
+        }
+    };
+
+    const confirmDelete=async()=>{
+        if(!deleteTarget || deleting) return;
+        setDeleting(true);
+        await handleDelete(deleteTarget.id);
+        setDeleting(false);
+        setDeleteTarget(null);
+    };
 
         const handleCreate=async()=>{
         if(busy) return;
@@ -88,6 +118,16 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
 
     return(
         <div className="space-y-4">
+        <ConfirmDialog
+            open={deleteTarget!==null}
+            title="Delete this note?"
+            message={`"${deleteTarget?.title ?? ""}" and its searchable text will be deleted. This cannot be undone.`}
+            confirmLabel="Delete note"
+            danger
+            busy={deleting}
+            onConfirm={confirmDelete}
+            onCancel={()=>setDeleteTarget(null)}
+        />
         <div className="flex items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">Notes</h2>
             <button onClick={()=>setShowForm(true)} className={primaryBtn}>+ New Note</button>
@@ -141,7 +181,10 @@ export default function NotesTab({workspaceId}:{workspaceId:string}){
                         </p>
                     )}
                     <div className="mt-3">
-                        <button onClick={()=>{router.push(`/notes/${note.id}`)}} className={secondaryBtn}>Open note</button>
+                        <div className="flex gap-2">
+                            <button onClick={()=>{router.push(`/notes/${note.id}`)}} className={secondaryBtn}>Open note</button>
+                            <button onClick={()=>setDeleteTarget(note)} className={dangerBtn}>Delete</button>
+                        </div>
                     </div>
                 </div>
             ))}

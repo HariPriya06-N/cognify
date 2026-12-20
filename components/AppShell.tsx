@@ -14,7 +14,8 @@ function sectionName(path: string) {
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);       // phone and tablet drawer
+  const [collapsed, setCollapsed] = useState(false);     // large screens: sidebar hidden
   const [workspaces, setWorkspaces] = useState<SidebarWorkspace[]>([]);
   const [wsLoading, setWsLoading] = useState(true);
   const [wsFailed, setWsFailed] = useState(false);
@@ -60,6 +61,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // remember in this browser whether the sidebar was hidden
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("cognify-sidebar") === "closed") setCollapsed(true);
+    } catch {
+      // storage can be blocked; the sidebar then simply starts open
+    }
+  }, []);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem("cognify-sidebar", next ? "closed" : "open");
+    } catch {
+      // ignore
+    }
+  };
+
   // Esc closes the phone menu
   useEffect(() => {
     if (!menuOpen) return;
@@ -71,6 +91,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [menuOpen]);
 
   const initial = (name[0] ?? "U").toUpperCase();
+  const iconBtn =
+    "-ml-2 h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-line hover:text-ink";
 
   return (
     <div className="min-h-screen lg:flex">
@@ -85,7 +107,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[85vw] border-r border-line bg-sidebar transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-60 lg:shrink-0 lg:translate-x-0 lg:self-start ${
           menuOpen ? "translate-x-0" : "-translate-x-full max-lg:invisible"
-        }`}
+        } ${collapsed ? "lg:hidden" : ""}`}
       >
         <Sidebar
           workspaces={workspaces}
@@ -99,19 +121,33 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-page/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 shadow-card sm:px-6 lg:px-8">
+          {/* phones and tablets: open the drawer */}
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
             aria-expanded={menuOpen}
-            className="-ml-2 flex h-11 w-11 items-center justify-center rounded-lg text-ink hover:bg-line lg:hidden"
+            className={`${iconBtn} flex lg:hidden`}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
           </button>
-          <span className="text-sm text-muted">{sectionName(pathname)}</span>
+          {/* large screens: hide or show the sidebar */}
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
+            aria-expanded={!collapsed}
+            className={`${iconBtn} hidden lg:flex`}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+            </svg>
+          </button>
+          <span className="text-sm font-semibold text-ink">{sectionName(pathname)}</span>
           <div
             className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-ink"
             title={name}

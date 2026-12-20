@@ -15,6 +15,7 @@ import {
   dangerBtn,
   bannerError,
   bannerNotice,
+  backBtn,
 } from "@/components/ui";
 
 type Workspace = {
@@ -308,7 +309,7 @@ export default function WorkspacePage() {
       <div>
         <button
           onClick={() => router.push("/dashboard")}
-          className="min-h-11 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+          className={backBtn}
         >
           ← Back
         </button>

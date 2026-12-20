@@ -1,13 +1,18 @@
 "use client";
-import { useState,useEffect } from "react";
-import { useRouter,useParams } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter, useParams } from "next/navigation";
+import Link from "next/link";
 import SummarizeButton from "@/components/SummarizeButton";
 import AskAIPanel from "@/components/AskAIPanel";
+import SplitLayout from "@/components/SplitLayout";
 import Skeleton from "@/components/Skeleton";
-import LogoutButton from "@/components/LogoutButton";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { useToast } from "@/components/ToastProvider";
+import { inputClass, selectClass, secondaryBtn, dangerBtn, bannerError, backBtn } from "@/components/ui";
 
 export default function Note(){
     const {id}=useParams<{id:string}>();
+    const toast=useToast();
     const [title,setTitle]=useState("");
     const [content,setContent]=useState("");
     const router=useRouter();
@@ -16,13 +21,17 @@ export default function Note(){
     const [workspaceId,setWorkspaceId]=useState("");
     const [resourceId,setResourceId]=useState("");
     const [resourceTitle,setResourceTitle]=useState("");
-        const [dirty,setDirty]=useState(false);
+    const [dirty,setDirty]=useState(false);
     const [saveStatus,setSaveStatus]=useState("");
-        const [resources,setResources]=useState<any[]>([]);
+    const [resources,setResources]=useState<any[]>([]);
     const [loadFailed,setLoadFailed]=useState(false);
     const [message,setMessage]=useState("");   // red message for Open and Back problems
+    const [deleteOpen,setDeleteOpen]=useState(false);
+    const [deleting,setDeleting]=useState(false);
+    const [leaveDialog,setLeaveDialog]=useState<null|"untitled"|"savefail">(null);
+    const [leaving,setLeaving]=useState(false);
 
-       const loadNote=async()=>{
+    const loadNote=async()=>{
         setLoadFailed(false);
         try{
             const response=await fetch(`/api/notes/${id}`);
@@ -54,8 +63,7 @@ export default function Note(){
         loadNote();
     },[id])
 
-
-         useEffect(()=>{
+    useEffect(()=>{
         if(!dirty || !title.trim()){
             return;
         }
@@ -82,7 +90,7 @@ export default function Note(){
         return ()=>clearTimeout(timer);
     },[title,content,dirty,id])
 
-        useEffect(()=>{
+    useEffect(()=>{
         if(!dirty || !title.trim()){
             return;
         }
@@ -92,8 +100,7 @@ export default function Note(){
         return ()=>clearTimeout(timer);
     },[title,content,dirty,id])
 
-
-         useEffect(()=>{
+    useEffect(()=>{
         if(!workspaceId) return;
         const getResources=async()=>{
             const response=await fetch(`/api/workspaces/${workspaceId}/resources`);
@@ -104,7 +111,7 @@ export default function Note(){
         getResources();
     },[workspaceId])
 
-      const handleResourceChange=async(newId:string)=>{
+    const handleResourceChange=async(newId:string)=>{
         setSaveStatus("Saving...");
         try{
             const response=await fetch(`/api/notes/${id}`,{
@@ -126,18 +133,23 @@ export default function Note(){
     }
 
     const handleDelete=async()=>{
-        if(!window.confirm("Delete this note? This cannot be undone.")){
-            return;
-        }
+        if(deleting) return;
+        setDeleting(true);
         try{
             const response=await fetch(`/api/notes/${id}`,{method:"DELETE"});
             if(!response.ok){
                 setSaveStatus("Delete failed");
+                toast.error("Could not delete the note");
                 return;
             }
+            toast.success("Note deleted");
             router.push(`/workspaces/${workspaceId}?tab=notes`);
         }catch{
             setSaveStatus("Delete failed: network problem");
+            toast.error("Network problem. Check your connection and try again.");
+        }finally{
+            setDeleting(false);
+            setDeleteOpen(false);
         }
     }
 
@@ -162,89 +174,175 @@ export default function Note(){
     }
 
     const handleBack=async()=>{
+        if(leaving) return;
         setMessage("");
         if(dirty){
             if(!title.trim()){
-                if(!window.confirm("This note has no title, so it cannot be saved. Leave and lose your changes?")){
-                    return;
+                setLeaveDialog("untitled");
+                return;
+            }
+            setLeaving(true);
+            let saved=false;
+            try{
+                const response=await fetch(`/api/notes/${id}`,{
+                    method:"PUT",
+                    headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({title,content})
+                });
+                saved=response.ok;
+                if(saved){
+                    fetch(`/api/notes/${id}/ingest`,{method:"POST",keepalive:true});
                 }
-            }else{
-                let saved=false;
-                try{
-                    const response=await fetch(`/api/notes/${id}`,{
-                        method:"PUT",
-                        headers:{"Content-Type":"application/json"},
-                        body:JSON.stringify({title,content})
-                    });
-                    saved=response.ok;
-                    if(saved){
-                        fetch(`/api/notes/${id}/ingest`,{method:"POST",keepalive:true});
-                    }
-                }catch{
-                    saved=false;
-                }
-                if(!saved && !window.confirm("Could not save your changes. Leave anyway and lose them?")){
-                    return;
-                }
+            }catch{
+                saved=false;
+            }
+            setLeaving(false);
+            if(!saved){
+                setLeaveDialog("savefail");
+                return;
             }
         }
         router.push(`/workspaces/${workspaceId}?tab=notes`);
     }
 
-      if(notFound){
-        return <p>Note not found</p>
+    const leaveNow=()=>{
+        setLeaveDialog(null);
+        router.push(`/workspaces/${workspaceId}?tab=notes`);
+    }
+
+    if(notFound){
+        return (
+            <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+                <h1 className="text-lg font-semibold">Note not found</h1>
+                <p className="mt-2 text-sm text-muted">It may have been deleted, or the link is wrong.</p>
+                <Link href="/dashboard" className={`${secondaryBtn} mt-4 inline-flex items-center`}>Go to Dashboard</Link>
+            </div>
+        )
     }
     if(loadFailed){
         return (
-            <div>
-                <p>Could not load this note.</p>
-                <button onClick={loadNote}>Try again</button>
+            <div className="mx-auto max-w-md space-y-3 rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+                <p role="alert" className={bannerError}>Could not load this note.</p>
+                <button onClick={loadNote} className={secondaryBtn}>Try again</button>
             </div>
         )
     }
     if(loading){
         return (
             <div className="space-y-3">
-                <Skeleton className="h-8 w-1/3" />
-                <Skeleton className="h-48 w-full" />
+                <Skeleton className="h-11 w-28" />
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-72 w-full" />
             </div>
         )
     }
 
+    const needsTitle=dirty && !title.trim();
+    const statusText=needsTitle ? "Add a title so this note can be saved." : saveStatus;
+    const statusBad=/^(Save failed|Delete failed|Session expired)/.test(saveStatus);
+    const statusClass=needsTitle ? "text-warn-ink" : statusBad ? "text-danger-ink" : saveStatus==="Saved" ? "text-ok-ink" : "text-muted";
+
     return(
         <>
-                <div className="flex gap-6 items-start">
-        <div className="w-2/3">
-            <button onClick={handleBack}>← Back</button>
-            <LogoutButton />
-                        <select value={resourceId} onChange={(e)=>handleResourceChange(e.target.value)}>
-                <option value="">No resource</option>
-                {resources.map((r)=>(
-                    <option key={r.id} value={r.id}>{r.title}</option>
-                ))}
-            </select>
-                              {resourceId && (
-                <div>
-                    <p>Linked to: {resourceTitle}</p>
-                    <button onClick={handleOpenResource}>Open</button>
-                </div>
-            )}
-             <p>{saveStatus}</p>
-             {message && <p className="text-red-600">{message}</p>}
-                       <input value={title} onChange={(e)=>{setTitle(e.target.value); setDirty(true);}} />
-            <textarea rows={15} value={content} onChange={(e)=>{setContent(e.target.value); setDirty(true);}} />
-                            <SummarizeButton noteId={id} />
-                            <button onClick={handleDelete}>Delete Note</button>
-                                    </div>
-        <div className="w-1/3 sticky top-4">
-            <AskAIPanel
-                workspaceId={workspaceId}
-                workspaceName="this workspace"
-                noteId={id}
-                suggestions={["Summarize this note", "Explain this note in simple terms", "Turn this note into bullet points"]}
+            <ConfirmDialog
+                open={deleteOpen}
+                title="Delete this note?"
+                message="This note and its searchable text will be deleted. This cannot be undone."
+                confirmLabel="Delete note"
+                danger
+                busy={deleting}
+                onConfirm={handleDelete}
+                onCancel={()=>setDeleteOpen(false)}
             />
-        </div>
-        </div>
+            <ConfirmDialog
+                open={leaveDialog!==null}
+                title="Leave without saving?"
+                message={leaveDialog==="untitled"
+                    ? "This note has no title, so it cannot be saved. Leave and lose your changes?"
+                    : "Could not save your changes. Leave anyway and lose them?"}
+                confirmLabel="Leave"
+                cancelLabel="Stay and keep editing"
+                danger
+                onConfirm={leaveNow}
+                onCancel={()=>setLeaveDialog(null)}
+            />
+
+            <SplitLayout
+                mainLabel="Note"
+                main={
+                    <div>
+                        <button onClick={handleBack} disabled={leaving} className={backBtn}>
+                            {leaving ? "Saving..." : "← Back"}
+                        </button>
+
+                        <div className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
+                            <label htmlFor="note-title" className="sr-only">Note title</label>
+                            <input
+                                id="note-title"
+                                value={title}
+                                placeholder="Note title"
+                                onChange={(e)=>{setTitle(e.target.value); setDirty(true);}}
+                                className={`${inputClass} text-lg font-semibold`}
+                            />
+                            <p aria-live="polite" className={`mt-2 min-h-5 text-sm ${statusClass}`}>{statusText}</p>
+
+                            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                                <div className="min-w-0 flex-1">
+                                    <label htmlFor="note-resource" className="mb-1 block text-sm font-semibold text-muted">Linked resource</label>
+                                    <select
+                                        id="note-resource"
+                                        value={resourceId}
+                                        onChange={(e)=>handleResourceChange(e.target.value)}
+                                        className={selectClass}
+                                    >
+                                        <option value="">No resource</option>
+                                        {resources.map((r)=>(
+                                            <option key={r.id} value={r.id}>{r.title}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                {resourceId && (
+                                    <button
+                                        onClick={handleOpenResource}
+                                        aria-label={`Open ${resourceTitle || "resource"}`}
+                                        className={secondaryBtn}
+                                    >
+                                        Open
+                                    </button>
+                                )}
+                            </div>
+                            {message && <p role="alert" className={`${bannerError} mt-3`}>{message}</p>}
+
+                            <label htmlFor="note-content" className="sr-only">Note content</label>
+                            <textarea
+                                id="note-content"
+                                rows={15}
+                                value={content}
+                                placeholder="Write your note here..."
+                                onChange={(e)=>{setContent(e.target.value); setDirty(true);}}
+                                className={`${inputClass} mt-4 min-h-[20rem] resize-y py-3 leading-6`}
+                            />
+
+                            <div className="mt-4">
+                                <SummarizeButton noteId={id} />
+                            </div>
+
+                            <div className="mt-6 flex justify-end border-t border-line pt-4">
+                                <button onClick={()=>setDeleteOpen(true)} className={dangerBtn}>Delete note</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+                renderSide={(onClose)=>(
+                    <AskAIPanel
+                        workspaceId={workspaceId}
+                        workspaceName="this workspace"
+                        noteId={id}
+                        onClose={onClose}
+                        suggestions={["Summarize this note", "Explain this note in simple terms", "Turn this note into bullet points"]}
+                    />
+                )}
+            />
         </>
     )
 }

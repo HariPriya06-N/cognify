@@ -13,3 +13,5 @@ export const bannerError =
 export const bannerNotice =
   "rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-sm text-warn-ink";
 export const cardClass = "rounded-xl border border-line bg-surface p-4 shadow-card";
+export const backBtn =
+  "mb-3 inline-flex min-h-11 items-center gap-1 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink shadow-card transition-colors duration-150 hover:bg-sidebar";

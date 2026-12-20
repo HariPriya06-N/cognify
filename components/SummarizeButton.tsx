@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { secondaryBtn, bannerError } from "@/components/ui";
 
 export default function SummarizeButton({ resourceId, noteId }: { resourceId?: string; noteId?: string }) {
   const [summary, setSummary] = useState("");
@@ -26,11 +27,24 @@ export default function SummarizeButton({ resourceId, noteId }: { resourceId?: s
   };
 
   return (
-    <div>
-      <button onClick={handleSummarize} disabled={loading}>{loading ? "Summarizing..." : "Summarize"}</button>
-      {summary && <button onClick={() => setSummary("")}>Hide</button>}
-      {error && <p>{error}</p>}
-      {summary && <p style={{ whiteSpace: "pre-wrap" }}>{summary}</p>}
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <button onClick={handleSummarize} disabled={loading} className={secondaryBtn}>
+          {loading ? "Summarizing..." : "Summarize"}
+        </button>
+        {summary && (
+          <button
+            onClick={() => setSummary("")}
+            className="min-h-11 rounded-lg px-3 text-sm font-semibold text-muted transition-colors duration-150 hover:bg-line hover:text-ink"
+          >
+            Hide
+          </button>
+        )}
+      </div>
+      {error && <p role="alert" className={bannerError}>{error}</p>}
+      {summary && (
+        <p className="whitespace-pre-wrap rounded-lg border border-line bg-sidebar p-3 text-sm leading-6">{summary}</p>
+      )}
     </div>
   );
 }
