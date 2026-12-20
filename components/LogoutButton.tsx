@@ -26,9 +26,15 @@ export default function LogoutButton() {
   };
 
   return (
-    <>
-      <button onClick={handleLogout} disabled={busy}>Logout</button>
-      {error && <span className="text-red-600"> {error}</span>}
-    </>
+    <div className="flex flex-col items-start gap-1">
+      <button
+        onClick={handleLogout}
+        disabled={busy}
+        className="-ml-2 min-h-9 rounded-lg px-2 text-sm font-medium text-muted transition-colors duration-150 hover:bg-line hover:text-ink disabled:opacity-60"
+      >
+        {busy ? "Logging out..." : "Log out"}
+      </button>
+      {error && <span className="text-sm text-danger-ink">{error}</span>}
+    </div>
   );
 }

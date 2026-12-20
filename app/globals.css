@@ -1,27 +1,48 @@
-@import "tailwindcss/theme.css";
-@import "tailwindcss/utilities.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-page: #FAFAF9;
+  --color-surface: #FFFFFF;
+  --color-sidebar: #F5F5F4;
+  --color-line: #E7E5E4;
+  --color-line-strong: #D6D3D1;
+  --color-ink: #1C1917;
+  --color-muted: #57534E;
+  --color-accent: #4F46E5;
+  --color-accent-hover: #4338CA;
+  --color-accent-soft: #EEF2FF;
+  --color-accent-ink: #3730A3;
+  --color-danger-bg: #FEF2F2;
+  --color-danger-line: #FECACA;
+  --color-danger-ink: #B91C1C;
+  --color-ok-bg: #F0FDF4;
+  --color-ok-line: #BBF7D0;
+  --color-ok-ink: #166534;
+  --color-warn-bg: #FFFBEB;
+  --color-warn-line: #FDE68A;
+  --color-warn-ink: #92400E;
+  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.06);
+  --shadow-card-hover: 0 6px 16px rgba(28, 25, 23, 0.1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html {
+  color-scheme: light;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
