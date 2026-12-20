@@ -139,6 +139,7 @@ export default function AskAIPanel({
         onChange={(e) => setQuestion(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && handleAsk()} />
       <button onClick={() => handleAsk()} disabled={asking}>Ask</button>
+      <small>Your question and the matching parts of your material are sent to Google Gemini (free tier), which may use them to improve Google products. Avoid sensitive or personal information.</small>
     </div>
   );
 }

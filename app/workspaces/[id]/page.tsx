@@ -20,6 +20,7 @@ type Resource = {
   url: string;
   type: string;
   status: string;
+  _count?: { chunks: number };
 };
 export default function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
@@ -198,7 +199,7 @@ export default function WorkspacePage() {
         return;
       }
       const data = await response.json();
-      setResources((prev) => prev.map((r) => (r.id === resourceId ? data.updateResource : r)));
+      setResources((prev) => prev.map((r) => (r.id === resourceId ? { ...r, ...data.updateResource } : r)));
     } catch {
       setError("Network problem. Check your connection and try again.");
     }
@@ -325,6 +326,13 @@ export default function WorkspacePage() {
                 </select>
                 <button onClick={() => handleDelete(r.id)}>Delete</button>
                 {r.type !== "VIDEO" && <SummarizeButton resourceId={r.id} />}
+                {r.type !== "VIDEO" && r._count && (
+                  <p className="text-sm">
+                    {r._count.chunks > 0
+                      ? "Searchable by AI"
+                      : "Not searchable by AI (no readable text found)"}
+                  </p>
+                )}
               </div>
             ))}
             <button onClick={() => setShowForm(true)}>+ Add a Resource</button>
