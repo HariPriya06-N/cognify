@@ -1,10 +1,13 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import AskAIPanel from "@/components/AskAIPanel";
 import SummarizeButton from "@/components/SummarizeButton";
+import SplitLayout from "@/components/SplitLayout";
 import Skeleton from "@/components/Skeleton";
-import LogoutButton from "@/components/LogoutButton";
+import { useToast } from "@/components/ToastProvider";
+import { inputClass, selectClass, primaryBtn, secondaryBtn, bannerError, bannerNotice, backBtn } from "@/components/ui";
 
 type Resource = {
   id: string;
@@ -14,6 +17,8 @@ type Resource = {
   url: string;
   workspaceId: string;
 };
+
+const TYPE_LABEL: Record<string, string> = { PDF: "PDF", VIDEO: "Video", ARTICLE: "Article" };
 
 // Turns a normal YouTube link into an embed link, or returns null
 function getYouTubeEmbedUrl(url: string): string | null {
@@ -47,6 +52,7 @@ type Note = {
 export default function ResourceViewPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const toast = useToast();
   const [resource, setResource] = useState<Resource | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -59,7 +65,7 @@ export default function ResourceViewPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-   const loadResource = async () => {
+  const loadResource = async () => {
     setLoadFailed(false);
     try {
       const response = await fetch(`/api/resources/${id}`);
@@ -119,7 +125,7 @@ export default function ResourceViewPage() {
     getNotes();
   }, [resource?.workspaceId, id]);
 
-    const handleStatusChange = async (newStatus: string) => {
+  const handleStatusChange = async (newStatus: string) => {
     setError("");
     try {
       const response = await fetch(`/api/resources/${id}`, {
@@ -134,6 +140,7 @@ export default function ResourceViewPage() {
       }
       const data = await response.json();
       setResource(data.updateResource);
+      toast.success("Status updated");
     } catch {
       setError("Network problem. Check your connection and try again.");
     }
@@ -163,6 +170,7 @@ export default function ResourceViewPage() {
         setError(data?.message || "Could not create the note");
         return;
       }
+      toast.success("Note created");
       router.push(`/notes/${data.newNote.id}`);
     } catch {
       setError("Network problem. Check your connection and try again.");
@@ -171,25 +179,37 @@ export default function ResourceViewPage() {
     }
   };
 
-  if (notFound) return <p>Resource not found</p>;
+  if (notFound) {
+    return (
+      <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+        <h1 className="text-lg font-semibold">Resource not found</h1>
+        <p className="mt-2 text-sm text-muted">It may have been deleted, or the link is wrong.</p>
+        <Link href="/dashboard" className={`${secondaryBtn} mt-4 inline-flex items-center`}>Go to Dashboard</Link>
+      </div>
+    );
+  }
   if (loadFailed) {
     return (
-      <div>
-        <p>Could not load this resource.</p>
-        <button onClick={loadResource}>Try again</button>
+      <div className="mx-auto max-w-md space-y-3 rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+        <p role="alert" className={bannerError}>Could not load this resource.</p>
+        <button onClick={loadResource} className={secondaryBtn}>Try again</button>
       </div>
     );
   }
   if (!resource) {
     return (
       <div className="space-y-3">
-        <Skeleton className="h-8 w-1/3" />
+        <Skeleton className="h-11 w-28" />
+        <Skeleton className="h-28 w-full" />
         <Skeleton className="h-96 w-full" />
       </div>
     );
   }
 
-  return (
+  const embedUrl = resource.type === "VIDEO" ? getYouTubeEmbedUrl(resource.url) : null;
+  const linkIsValid = /^https?:\/\//i.test(resource.url);
+
+  const mainContent = (
     <div>
       <button
         onClick={() =>
@@ -197,115 +217,185 @@ export default function ResourceViewPage() {
             `/workspaces/${resource.workspaceId}?tab=resources&highlight=${resource.id}`,
           )
         }
+        className={backBtn}
       >
         ← Back
       </button>
-      <LogoutButton />
-      {error && <p className="text-red-600">{error}</p>}
-      <h1>{resource.title}</h1>
-      <p>{resource.type}</p>
-      <select
-        value={resource.status}
-        onChange={(e) => handleStatusChange(e.target.value)}
-      >
-        <option value="NOT_STARTED">Not Started</option>
-        <option value="IN_PROGRESS">In Progress</option>
-        <option value="DONE">Done</option>
-      </select>
-      {resource.type !== "VIDEO" && <SummarizeButton resourceId={id} />}
 
-      <div className="flex gap-6 items-start mt-4">
-        <div className="w-1/4">
-          <h2>Notes for this resource</h2>
-          {notesFailed && <p>Could not load the notes.</p>}
-          {!notesFailed && notes.length === 0 && <p>No notes yet</p>}
-          {notes.map((note) => (
-            <div key={note.id}>
-              <p>{note.title}</p>
-              <button onClick={() => router.push(`/notes/${note.id}`)}>
-                Open
+      {/* title, type, status, summarize */}
+      <div className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="min-w-0 break-words text-xl font-semibold sm:text-2xl">{resource.title}</h1>
+          <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-sm font-semibold text-accent-ink">
+            {TYPE_LABEL[resource.type] ?? resource.type}
+          </span>
+        </div>
+        <div className="mt-4 sm:w-52">
+          <label htmlFor="resource-status" className="mb-1 block text-sm font-semibold text-muted">Status</label>
+          <select
+            id="resource-status"
+            value={resource.status}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            className={selectClass}
+          >
+            <option value="NOT_STARTED">Not Started</option>
+            <option value="IN_PROGRESS">In Progress</option>
+            <option value="DONE">Done</option>
+          </select>
+        </div>
+        {resource.type !== "VIDEO" && (
+          <div className="mt-4">
+            <SummarizeButton resourceId={id} />
+          </div>
+        )}
+      </div>
+
+      {error && <p role="alert" className={`${bannerError} mt-4`}>{error}</p>}
+      {resource.type === "VIDEO" && (
+        <p className={`${bannerNotice} mt-4`}>AI answers aren&apos;t available for videos yet.</p>
+      )}
+
+      {/* notes for this resource */}
+      <div className="mt-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Notes for this resource ({notes.length})</h2>
+          {!showNoteForm && (
+            <button onClick={() => setShowNoteForm(true)} className={secondaryBtn}>+ New note</button>
+          )}
+        </div>
+
+        {showNoteForm && (
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleCreateNote();
+            }}
+            className="mt-3 flex flex-col gap-2 sm:flex-row"
+          >
+            <input
+              autoFocus
+              aria-label="Note title"
+              placeholder="Note title"
+              value={noteTitle}
+              onChange={(e) => setNoteTitle(e.target.value)}
+              className={inputClass}
+            />
+            <div className="flex gap-2">
+              <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Creating..." : "Create"}</button>
+              <button
+                type="button"
+                onClick={() => { setShowNoteForm(false); setNoteTitle(""); setError(""); }}
+                disabled={busy}
+                className={secondaryBtn}
+              >
+                Cancel
               </button>
             </div>
-          ))}
-          <button onClick={() => setShowNoteForm(true)}>
-            + New Note for this resource
-          </button>
-          {showNoteForm && (
-            <div>
-              <input
-                placeholder="Title"
-                value={noteTitle}
-                onChange={(e) => setNoteTitle(e.target.value)}
-              />
-              <button onClick={handleCreateNote} disabled={busy}>{busy ? "Creating..." : "Create"}</button>
-              <button onClick={() => { setShowNoteForm(false); setNoteTitle(""); setError(""); }} disabled={busy}>Cancel</button>
+          </form>
+        )}
+
+        <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
+          {notesFailed && <p role="alert" className={bannerError}>Could not load the notes.</p>}
+          {!notesFailed && notes.length === 0 && (
+            <p className="text-sm text-muted">No notes yet. Write your thoughts about this resource here.</p>
+          )}
+          {notes.map((note) => (
+            <div key={note.id} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+              <p className="min-w-0 truncate text-sm font-semibold">{note.title}</p>
+              <button onClick={() => router.push(`/notes/${note.id}`)} className={secondaryBtn}>Open</button>
             </div>
-          )}
-        </div>
-        <div className="w-1/2">
-      {resource.type === "PDF" && signedUrl && (
-        <>
-          <p>
-            <a href={signedUrl} target="_blank" rel="noopener noreferrer">
-              Open in a new tab
-            </a>
-          </p>
-          <iframe
-            src={signedUrl}
-            title={resource.title}
-            style={{ width: "100%", height: "80vh" }}
-          />
-        </>
-      )}
-      {resource.type === "PDF" && !signedUrl && <p>Could not load the PDF.</p>}
-      {resource.type === "VIDEO" &&
-        (getYouTubeEmbedUrl(resource.url) ? (
-          <iframe
-            src={getYouTubeEmbedUrl(resource.url)!}
-            title={resource.title}
-            allowFullScreen
-            style={{ width: "100%", aspectRatio: "16 / 9" }}
-          />
-        ) : (
-          <p>This link can't be played here.</p>
-        ))}
-      {resource.type === "VIDEO" && /^https?:\/\//i.test(resource.url) && (
-        <p>
-          <a href={resource.url} target="_blank" rel="noopener noreferrer">
-            Open video in a new tab
-          </a>
-        </p>
-      )}
-      {resource.type === "ARTICLE" && (
-        <div>
-          <p>Most websites don't allow being shown inside another page.</p>
-          {/^https?:\/\//i.test(resource.url) ? (
-            <a href={resource.url} target="_blank" rel="noopener noreferrer">
-              Open article in a new tab
-            </a>
-          ) : (
-            <p>This link is not valid.</p>
-          )}
-        </div>
-      )}
-        </div>
-                <div className="w-1/4">
-          {resource.type === "VIDEO" ? (
-            <p>AI answers aren't available for videos yet.</p>
-          ) : (
-            <AskAIPanel
-              workspaceId={resource.workspaceId}
-              workspaceName={workspaceName || "this workspace"}
-              resourceId={id}
-              suggestions={[
-                
-                "What are the key concepts?",
-                "Explain the main idea in simple words",
-              ]}
-            />
-          )}
+          ))}
         </div>
       </div>
+
+      {/* the resource itself */}
+      <div className="mt-4">
+        {resource.type === "PDF" && signedUrl && (
+          <>
+            <p className="mb-2 flex justify-end">
+              <a
+                href={signedUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${secondaryBtn} inline-flex items-center`}
+              >
+                Open in a new tab
+              </a>
+            </p>
+            <iframe
+              src={signedUrl}
+              title={resource.title}
+              className="h-[70vh] min-h-[24rem] w-full rounded-xl border border-line bg-surface"
+            />
+          </>
+        )}
+        {resource.type === "PDF" && !signedUrl && <p role="alert" className={bannerError}>Could not load the PDF.</p>}
+
+        {resource.type === "VIDEO" &&
+          (embedUrl ? (
+            <iframe
+              src={embedUrl}
+              title={resource.title}
+              allowFullScreen
+              className="aspect-video w-full rounded-xl border border-line bg-surface"
+            />
+          ) : (
+            <p className={bannerNotice}>This link can&apos;t be played here.</p>
+          ))}
+        {resource.type === "VIDEO" && linkIsValid && (
+          <p className="mt-3">
+            <a
+              href={resource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${secondaryBtn} inline-flex items-center`}
+            >
+              Open video in a new tab
+            </a>
+          </p>
+        )}
+
+        {resource.type === "ARTICLE" && (
+          <div className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
+            <p className="text-sm text-muted">Most websites don&apos;t allow being shown inside another page.</p>
+            {linkIsValid ? (
+              <a
+                href={resource.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${primaryBtn} mt-3 inline-flex items-center`}
+              >
+                Open article in a new tab
+              </a>
+            ) : (
+              <p role="alert" className={`${bannerError} mt-3`}>This link is not valid.</p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
+  );
+
+  // videos have no AI panel, so no split
+  if (resource.type === "VIDEO") return mainContent;
+
+  return (
+    <SplitLayout
+      mainLabel="Resource"
+      main={mainContent}
+      renderSide={(onClose) => (
+        <AskAIPanel
+          workspaceId={resource.workspaceId}
+          workspaceName={workspaceName || "this workspace"}
+          resourceId={id}
+          onClose={onClose}
+          suggestions={[
+            "What are the key concepts?",
+            "Explain the main idea in simple words",
+          ]}
+        />
+      )}
+    />
   );
 }
