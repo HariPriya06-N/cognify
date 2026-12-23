@@ -3,7 +3,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import AskAIPanel from "@/components/AskAIPanel";
 import Skeleton from "@/components/Skeleton";
-import { secondaryBtn, bannerError, backBtn } from "@/components/ui";
+import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { secondaryBtn, bannerError, iconBtn } from "@/components/ui";
 
 type Chat = {
   id: string;
@@ -15,16 +16,12 @@ type Chat = {
   resource: { title: string } | null;
 };
 
-// Says where a chat was asked
-function scopeLabel(chat: Chat) {
-  if (chat.resource) return `Resource: ${chat.resource.title}`;
-  if (chat.note) return `Note: ${chat.note.title}`;
-  return "Workspace";
-}
+
 
 export default function ChatHistoryPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  useDocumentTitle("Chat history");
   const searchParams = useSearchParams();
   const noteId = searchParams.get("noteId");
   const resourceId = searchParams.get("resourceId");
@@ -92,7 +89,7 @@ export default function ChatHistoryPage() {
   }
   if (failed) {
     return (
-      <div className="mx-auto max-w-md space-y-3 rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+      <div className="mx-auto max-w-md space-y-3 rounded-lg border border-line bg-surface p-6 text-center shadow-card">
         <p role="alert" className={bannerError}>Could not load your chats.</p>
         <button onClick={loadChats} className={secondaryBtn}>Try again</button>
       </div>
@@ -113,12 +110,20 @@ export default function ChatHistoryPage() {
 
   return (
     <div>
-      <button onClick={() => router.push(backLink)} className={backBtn}>← Back</button>
-      <h1 className="text-2xl font-semibold">Chat history</h1>
-      <p className="mt-1 text-sm text-muted">{scopeText}</p>
+      <div className="flex items-center gap-2 border-b border-line pb-2">
+        <button onClick={() => router.push(backLink)} aria-label="Back" className={`${iconBtn} shrink-0`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div className="min-w-0">
+          <h1 className="font-display text-xl font-extrabold text-accent sm:text-2xl">Chat history</h1>
+          <p className="text-sm text-muted">{scopeText}</p>
+        </div>
+      </div>
 
       {chats.length === 0 ? (
-        <div className="mt-6 rounded-xl border border-line bg-surface p-8 text-center shadow-card">
+        <div className="mt-6 rounded-lg border border-line bg-surface p-8 text-center shadow-card">
           <p className="font-semibold">No chats yet</p>
           <p className="mt-1 text-sm text-muted">Ask the AI a question first, and it will show up here.</p>
         </div>
@@ -126,7 +131,7 @@ export default function ChatHistoryPage() {
         <div className="mt-6 grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6">
           <div className="lg:sticky lg:top-20">
             <h2 className="mb-2 text-sm font-semibold text-muted">Your chats ({chats.length})</h2>
-            <div className="max-h-64 space-y-2 overflow-y-auto lg:max-h-[calc(100vh-10rem)]">
+            <div className="max-h-64 space-y-1 overflow-y-auto lg:max-h-[calc(100vh-10rem)]">
               {chats.map((chat) => {
                 const active = chat.id === selectedId;
                 return (
@@ -135,13 +140,12 @@ export default function ChatHistoryPage() {
                     type="button"
                     onClick={() => handlePick(chat.id)}
                     aria-current={active ? "true" : undefined}
-                    className={`block w-full rounded-lg border p-3 text-left transition-colors duration-150 ${
-                      active ? "border-accent bg-accent-soft" : "border-line bg-surface hover:bg-sidebar"
+                    className={`block w-full rounded-lg px-3 py-2 text-left transition-colors duration-150 ${
+                      active ? "bg-accent-soft text-accent shadow-[inset_3px_0_0_var(--color-accent)]" : "hover:bg-surface"
                     }`}
                   >
                     <span className="line-clamp-2 break-words text-sm font-semibold">{chat.title}</span>
-                    <span className="mt-1 block truncate text-sm text-muted">{scopeLabel(chat)}</span>
-                    <span className="block text-sm text-muted">{new Date(chat.updatedAt).toLocaleDateString()}</span>
+                    <span className="mt-1 block text-sm text-muted">{new Date(chat.updatedAt).toLocaleDateString()}</span>
                   </button>
                 );
               })}
@@ -160,7 +164,7 @@ export default function ChatHistoryPage() {
                 showHistory={false}
               />
             ) : (
-              <p className="rounded-xl border border-line bg-surface p-6 text-center text-sm text-muted">Pick a chat.</p>
+              <p className="rounded-lg border border-line bg-surface p-6 text-center text-sm text-muted">Pick a chat.</p>
             )}
           </div>
         </div>

@@ -6,14 +6,16 @@ import SummarizeButton from "@/components/SummarizeButton";
 import AskAIPanel from "@/components/AskAIPanel";
 import SplitLayout from "@/components/SplitLayout";
 import Skeleton from "@/components/Skeleton";
+import { useDocumentTitle } from "@/components/useDocumentTitle";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
-import { inputClass, selectClass, secondaryBtn, dangerBtn, bannerError, backBtn } from "@/components/ui";
+import { inputClass, primaryBtn, secondaryBtn, bannerError, iconBtn, iconBtnDanger } from "@/components/ui";
 
 export default function Note(){
     const {id}=useParams<{id:string}>();
     const toast=useToast();
     const [title,setTitle]=useState("");
+    useDocumentTitle(title || "Note");
     const [content,setContent]=useState("");
     const router=useRouter();
     const [notFound,setNotFound]=useState(false);
@@ -30,6 +32,8 @@ export default function Note(){
     const [deleting,setDeleting]=useState(false);
     const [leaveDialog,setLeaveDialog]=useState<null|"untitled"|"savefail">(null);
     const [leaving,setLeaving]=useState(false);
+    const [editingTitle,setEditingTitle]=useState(false);
+    const [draftTitle,setDraftTitle]=useState("");
 
     const loadNote=async()=>{
         setLoadFailed(false);
@@ -205,6 +209,25 @@ export default function Note(){
         router.push(`/workspaces/${workspaceId}?tab=notes`);
     }
 
+    const startEditTitle=()=>{
+        setDraftTitle(title);
+        setEditingTitle(true);
+    }
+
+    const saveTitle=()=>{
+        const next=draftTitle.trim();
+        if(!next) return;
+        if(next!==title){
+            setTitle(next);
+            setDirty(true);      // the normal autosave then saves it
+        }
+        setEditingTitle(false);
+    }
+
+    const cancelTitle=()=>{
+        setEditingTitle(false);  // the old title stays
+    }
+
     const leaveNow=()=>{
         setLeaveDialog(null);
         router.push(`/workspaces/${workspaceId}?tab=notes`);
@@ -212,7 +235,7 @@ export default function Note(){
 
     if(notFound){
         return (
-            <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+            <div className="mx-auto max-w-md rounded-lg border border-line bg-surface p-6 text-center shadow-card">
                 <h1 className="text-lg font-semibold">Note not found</h1>
                 <p className="mt-2 text-sm text-muted">It may have been deleted, or the link is wrong.</p>
                 <Link href="/dashboard" className={`${secondaryBtn} mt-4 inline-flex items-center`}>Go to Dashboard</Link>
@@ -221,7 +244,7 @@ export default function Note(){
     }
     if(loadFailed){
         return (
-            <div className="mx-auto max-w-md space-y-3 rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+            <div className="mx-auto max-w-md space-y-3 rounded-lg border border-line bg-surface p-6 text-center shadow-card">
                 <p role="alert" className={bannerError}>Could not load this note.</p>
                 <button onClick={loadNote} className={secondaryBtn}>Try again</button>
             </div>
@@ -271,66 +294,88 @@ export default function Note(){
                 mainLabel="Note"
                 main={
                     <div>
-                        <button onClick={handleBack} disabled={leaving} className={backBtn}>
-                            {leaving ? "Saving..." : "← Back"}
-                        </button>
-
-                        <div className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
-                            <label htmlFor="note-title" className="sr-only">Note title</label>
-                            <input
-                                id="note-title"
-                                value={title}
-                                placeholder="Note title"
-                                onChange={(e)=>{setTitle(e.target.value); setDirty(true);}}
-                                className={`${inputClass} text-lg font-semibold`}
-                            />
-                            <p aria-live="polite" className={`mt-2 min-h-5 text-sm ${statusClass}`}>{statusText}</p>
-
-                            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-                                <div className="min-w-0 flex-1">
-                                    <label htmlFor="note-resource" className="mb-1 block text-sm font-semibold text-muted">Linked resource</label>
-                                    <select
-                                        id="note-resource"
-                                        value={resourceId}
-                                        onChange={(e)=>handleResourceChange(e.target.value)}
-                                        className={selectClass}
-                                    >
-                                        <option value="">No resource</option>
-                                        {resources.map((r)=>(
-                                            <option key={r.id} value={r.id}>{r.title}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                {resourceId && (
-                                    <button
-                                        onClick={handleOpenResource}
-                                        aria-label={`Open ${resourceTitle || "resource"}`}
-                                        className={secondaryBtn}
-                                    >
-                                        Open
+                        {/* row 1: back, title, edit, delete */}
+                        <div className="flex items-center gap-1">
+                            <button onClick={handleBack} disabled={leaving} aria-label="Back to notes" className={`${iconBtn} shrink-0`}>
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M19 12H5M12 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+                            {editingTitle ? (
+                                <form
+                                    noValidate
+                                    onSubmit={(e)=>{e.preventDefault(); saveTitle();}}
+                                    className="flex min-w-0 flex-1 flex-wrap gap-2"
+                                >
+                                    <label htmlFor="note-title" className="sr-only">Note title</label>
+                                    <input
+                                        id="note-title"
+                                        autoFocus
+                                        value={draftTitle}
+                                        placeholder="Note title"
+                                        onChange={(e)=>setDraftTitle(e.target.value)}
+                                        onKeyDown={(e)=>{ if(e.key==="Escape"){ e.preventDefault(); cancelTitle(); } }}
+                                        className={`${inputClass} flex-1 text-lg font-semibold`}
+                                    />
+                                    <button type="submit" disabled={!draftTitle.trim()} className={primaryBtn}>Save</button>
+                                    <button type="button" onClick={cancelTitle} className={secondaryBtn}>Cancel</button>
+                                </form>
+                            ) : (
+                                <>
+                                    <h1 className="min-w-0 truncate font-display text-xl font-extrabold text-accent sm:text-2xl">{title || "Untitled note"}</h1>
+                                    <button type="button" onClick={startEditTitle} aria-label="Edit title" className={`${iconBtn} shrink-0`}>
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <path d="M4 20h4L19 9l-4-4L4 16z" />
+                                        </svg>
                                     </button>
-                                )}
-                            </div>
-                            {message && <p role="alert" className={`${bannerError} mt-3`}>{message}</p>}
+                                </>
+                            )}
+                            <button onClick={()=>setDeleteOpen(true)} aria-label="Delete note" className={`${iconBtnDanger} ml-auto shrink-0`}>
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+                                </svg>
+                            </button>
+                        </div>
 
-                            <label htmlFor="note-content" className="sr-only">Note content</label>
-                            <textarea
-                                id="note-content"
-                                rows={15}
-                                value={content}
-                                placeholder="Write your note here..."
-                                onChange={(e)=>{setContent(e.target.value); setDirty(true);}}
-                                className={`${inputClass} mt-4 min-h-[20rem] resize-y py-3 leading-6`}
-                            />
-
-                            <div className="mt-4">
-                                <SummarizeButton noteId={id} />
-                            </div>
-
-                            <div className="mt-6 flex justify-end border-t border-line pt-4">
-                                <button onClick={()=>setDeleteOpen(true)} className={dangerBtn}>Delete note</button>
+                        {/* row 2: linked resource, save status, summarize */}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line pb-2">
+                            <label htmlFor="note-resource" className="text-sm text-muted">Linked:</label>
+                            <select
+                                id="note-resource"
+                                value={resourceId}
+                                onChange={(e)=>handleResourceChange(e.target.value)}
+                                className="min-h-11 max-w-[14rem] rounded-lg border border-transparent bg-transparent px-1 text-sm font-semibold text-ink hover:border-line-strong"
+                            >
+                                <option value="">No resource</option>
+                                {resources.map((r)=>(
+                                    <option key={r.id} value={r.id}>{r.title}</option>
+                                ))}
+                            </select>
+                            {resourceId && (
+                                <button
+                                    onClick={handleOpenResource}
+                                    aria-label={`Open ${resourceTitle || "resource"}`}
+                                    className="min-h-11 text-sm font-semibold text-accent hover:underline"
+                                >
+                                    Open ↗
+                                </button>
+                            )}
+                            <p aria-live="polite" className={`text-sm ${statusClass}`}>{leaving ? "Saving..." : statusText}</p>
+                            <div className="ml-auto">
+                                <SummarizeButton noteId={id} floating />
                             </div>
                         </div>
+
+                        {message && <p role="alert" className={`${bannerError} mt-3`}>{message}</p>}
+
+                        <label htmlFor="note-content" className="sr-only">Note content</label>
+                        <textarea
+                            id="note-content"
+                            value={content}
+                            placeholder="Write your note here..."
+                            onChange={(e)=>{setContent(e.target.value); setDirty(true);}}
+                            className="mt-3 h-[calc(100vh-11rem)] min-h-[20rem] w-full resize-y rounded-lg border border-line bg-surface p-4 text-base leading-7 text-ink shadow-card placeholder:text-muted sm:p-6"
+                        />
                     </div>
                 }
                 renderSide={(onClose)=>(

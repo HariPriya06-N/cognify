@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Sidebar, { type SidebarWorkspace } from "@/components/Sidebar";
+import { cleanName } from "@/components/displayName";
 
 function sectionName(path: string) {
   if (path.startsWith("/dashboard")) return "Dashboard";
@@ -53,7 +54,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     fetch("/api/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!cancelled && d?.name) setName(d.name);
+        if (!cancelled && d?.name) setName(cleanName(d.name));
       })
       .catch(() => {});
     return () => {

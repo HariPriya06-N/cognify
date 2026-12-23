@@ -1,12 +1,13 @@
 import Link from "next/link";
+import Image from "next/image";
 
 export default function SiteHeader() {
   return (
     <header className="border-b border-line bg-page">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8 2xl:max-w-7xl">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="h-6 w-6 rounded-md bg-accent" aria-hidden="true" />
-          <span className="text-base font-semibold tracking-tight">Cognify</span>
+          <Image src="/logo.svg" alt="" width={32} height={32} />
+          <span className="font-display text-lg font-extrabold text-accent">Cognify</span>
         </Link>
         <nav aria-label="Account" className="flex items-center gap-2">
           <Link

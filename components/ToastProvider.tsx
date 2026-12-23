@@ -47,7 +47,7 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
           <div
             key={t.id}
             role={t.kind === "error" ? "alert" : "status"}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-card-hover ${
+            className={`pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-card-hover ${
               t.kind === "error"
                 ? "border-danger-line bg-danger-bg text-danger-ink"
                 : "border-ok-line bg-ok-bg text-ok-ink"

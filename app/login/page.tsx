@@ -3,6 +3,7 @@ import {useState} from "react";
 import {useRouter} from "next/navigation";
 import Link from "next/link";
 import AuthLayout from "@/components/AuthLayout";
+import PasswordInput from "@/components/PasswordInput";
 
 const labelClass = "mb-1 block text-sm font-medium";
 const inputClass =
@@ -64,7 +65,7 @@ export default function Login(){
                 </div>
                 <div>
                     <label htmlFor="password" className={labelClass}>Password</label>
-                    <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e)=>setPassword(e.target.value)} placeholder="Enter password" className={inputClass} />
+                    <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e)=>setPassword(e.target.value)} placeholder="Enter password" />
                 </div>
                 {error && (
                     <p role="alert" className="rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-sm text-danger-ink">

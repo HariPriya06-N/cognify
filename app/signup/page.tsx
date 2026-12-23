@@ -3,6 +3,7 @@ import {useState} from "react";
 import {useRouter} from "next/navigation";
 import Link from "next/link";
 import AuthLayout from "@/components/AuthLayout";
+import PasswordInput from "@/components/PasswordInput";
 
 const labelClass = "mb-1 block text-sm font-medium";
 const inputClass =
@@ -70,7 +71,7 @@ export default function SignUp(){
                 </div>
                 <div>
                     <label htmlFor="password" className={labelClass}>Password</label>
-                    <input id="password" type="password" autoComplete="new-password" value={password} onChange={(e)=> setPassword(e.target.value)} placeholder="Enter password" className={inputClass} />
+                    <PasswordInput id="password" autoComplete="new-password" value={password} onChange={(e)=> setPassword(e.target.value)} placeholder="Enter password" />
                 </div>
                 <ul className="space-y-1 text-sm">
                     {rules.map((r)=>(

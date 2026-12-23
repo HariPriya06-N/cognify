@@ -13,11 +13,15 @@ export default function SplitLayout({
   renderSide,
   mainLabel = "Note",
   storageKey = "cognify-ai-panel",
+  mobileTabs = true,
+  showSideOnMobile = false,
 }: {
   main: React.ReactNode;
   renderSide: (onClose: () => void) => React.ReactNode;
   mainLabel?: string;
   storageKey?: string;
+  mobileTabs?: boolean;        // false: the page makes its own phone tabs
+  showSideOnMobile?: boolean;  // with mobileTabs false: show the panel on phones
 }) {
   const [open, setOpen] = useState(true);
   const [width, setWidth] = useState(DEFAULT_WIDTH);
@@ -99,7 +103,7 @@ export default function SplitLayout({
   return (
     <div>
       {/* phones and tablets: two tabs */}
-      <div role="tablist" aria-label={`${mainLabel} and Ask AI`} className="mb-4 flex gap-1 rounded-lg bg-line p-1 lg:hidden">
+      <div role="tablist" aria-label={`${mainLabel} and Ask AI`} className={`mb-4 ${mobileTabs ? "flex" : "hidden"} gap-1 rounded-lg bg-line p-1 lg:hidden`}>
         {(["main", "side"] as const).map((v) => (
           <button
             key={v}
@@ -116,7 +120,7 @@ export default function SplitLayout({
       </div>
 
       <div ref={rowRef} className={`lg:flex lg:items-start ${dragging ? "select-none" : ""}`}>
-        <div className={`min-w-0 lg:block lg:flex-1 ${mobileView === "main" ? "" : "hidden"}`}>{main}</div>
+        <div className={`min-w-0 lg:block lg:flex-1 ${mobileTabs && mobileView === "side" ? "hidden" : ""}`}>{main}</div>
 
         {open && (
           <div
@@ -148,7 +152,7 @@ export default function SplitLayout({
 
         <aside
           style={{ "--ai-w": `${width}px` } as React.CSSProperties}
-          className={`w-full ${mobileView === "side" ? "" : "hidden"} ${
+          className={`${mobileTabs ? "" : "mt-4"} w-full lg:mt-0 ${(mobileTabs ? mobileView === "side" : showSideOnMobile) ? "" : "hidden"} ${
             open ? "lg:block" : "lg:hidden"
           } lg:sticky lg:top-20 lg:w-[var(--ai-w)] lg:max-w-[60%] lg:shrink-0`}
         >

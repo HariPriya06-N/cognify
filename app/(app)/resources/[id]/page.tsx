@@ -5,9 +5,10 @@ import Link from "next/link";
 import AskAIPanel from "@/components/AskAIPanel";
 import SummarizeButton from "@/components/SummarizeButton";
 import SplitLayout from "@/components/SplitLayout";
+import { useDocumentTitle } from "@/components/useDocumentTitle";
 import Skeleton from "@/components/Skeleton";
 import { useToast } from "@/components/ToastProvider";
-import { inputClass, selectClass, primaryBtn, secondaryBtn, bannerError, bannerNotice, backBtn } from "@/components/ui";
+import { inputClass, softBtn, primaryBtn, secondaryBtn, bannerError, bannerNotice, iconBtn } from "@/components/ui";
 
 type Resource = {
   id: string;
@@ -54,10 +55,12 @@ export default function ResourceViewPage() {
   const router = useRouter();
   const toast = useToast();
   const [resource, setResource] = useState<Resource | null>(null);
+  useDocumentTitle(resource?.title ?? "");
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [showNoteForm, setShowNoteForm] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
@@ -181,7 +184,7 @@ export default function ResourceViewPage() {
 
   if (notFound) {
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+      <div className="mx-auto max-w-md rounded-lg border border-line bg-surface p-6 text-center shadow-card">
         <h1 className="text-lg font-semibold">Resource not found</h1>
         <p className="mt-2 text-sm text-muted">It may have been deleted, or the link is wrong.</p>
         <Link href="/dashboard" className={`${secondaryBtn} mt-4 inline-flex items-center`}>Go to Dashboard</Link>
@@ -190,7 +193,7 @@ export default function ResourceViewPage() {
   }
   if (loadFailed) {
     return (
-      <div className="mx-auto max-w-md space-y-3 rounded-xl border border-line bg-surface p-6 text-center shadow-card">
+      <div className="mx-auto max-w-md space-y-3 rounded-lg border border-line bg-surface p-6 text-center shadow-card">
         <p role="alert" className={bannerError}>Could not load this resource.</p>
         <button onClick={loadResource} className={secondaryBtn}>Try again</button>
       </div>
@@ -200,7 +203,7 @@ export default function ResourceViewPage() {
     return (
       <div className="space-y-3">
         <Skeleton className="h-11 w-28" />
-        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-20 w-full" />
         <Skeleton className="h-96 w-full" />
       </div>
     );
@@ -211,161 +214,139 @@ export default function ResourceViewPage() {
 
   const mainContent = (
     <div>
-      <button
-        onClick={() =>
-          router.push(
-            `/workspaces/${resource.workspaceId}?tab=resources&highlight=${resource.id}`,
-          )
-        }
-        className={backBtn}
-      >
-        ← Back
-      </button>
+      {/* row 1: back, title, open */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => router.push(`/workspaces/${resource.workspaceId}?tab=resources&highlight=${resource.id}`)}
+          aria-label="Back to workspace"
+          className={`${iconBtn} shrink-0`}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <h1 className="min-w-0 flex-1 truncate font-display text-xl font-extrabold text-accent sm:text-2xl">{resource.title}</h1>
+        {((resource.type === "PDF" && signedUrl) || (resource.type === "VIDEO" && linkIsValid)) && (
+          <a
+            href={resource.type === "PDF" ? signedUrl! : resource.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-accent hover:underline"
+          >
+            Open ↗
+          </a>
+        )}
+      </div>
 
-      {/* title, type, status, summarize */}
-      <div className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="min-w-0 break-words text-xl font-semibold sm:text-2xl">{resource.title}</h1>
-          <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-sm font-semibold text-accent-ink">
-            {TYPE_LABEL[resource.type] ?? resource.type}
-          </span>
-        </div>
-        <div className="mt-4 sm:w-52">
-          <label htmlFor="resource-status" className="mb-1 block text-sm font-semibold text-muted">Status</label>
+      {/* row 2: details on the left, actions on the right */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line pb-2">
+        <span className="text-sm text-muted">{TYPE_LABEL[resource.type] ?? resource.type}</span>
+        <div className="flex items-center gap-1">
+          <span
+            aria-hidden="true"
+            className={`h-2 w-2 rounded-full ${
+              resource.status === "DONE" ? "bg-ok-ink" : resource.status === "IN_PROGRESS" ? "bg-warn-ink" : "bg-line-strong"
+            }`}
+          />
+          <label htmlFor="resource-status" className="sr-only">Status</label>
           <select
             id="resource-status"
             value={resource.status}
             onChange={(e) => handleStatusChange(e.target.value)}
-            className={selectClass}
+            className="min-h-11 rounded-lg border border-transparent bg-transparent px-1 text-sm text-muted hover:border-line-strong"
           >
             <option value="NOT_STARTED">Not Started</option>
             <option value="IN_PROGRESS">In Progress</option>
             <option value="DONE">Done</option>
           </select>
         </div>
-        {resource.type !== "VIDEO" && (
-          <div className="mt-4">
-            <SummarizeButton resourceId={id} />
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={() => setShowNotes((v) => !v)}
+            aria-expanded={showNotes}
+            className="min-h-11 rounded-lg px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
+          >
+            Notes ({notes.length})
+          </button>
+          {resource.type !== "VIDEO" && <SummarizeButton resourceId={id} floating />}
+        </div>
       </div>
 
-      {error && <p role="alert" className={`${bannerError} mt-4`}>{error}</p>}
+      {error && <p role="alert" className={`${bannerError} mt-3`}>{error}</p>}
       {resource.type === "VIDEO" && (
-        <p className={`${bannerNotice} mt-4`}>AI answers aren&apos;t available for videos yet.</p>
+        <p className="mt-2 text-sm text-muted">AI answers aren&apos;t available for videos yet.</p>
       )}
 
-      {/* notes for this resource */}
-      <div className="mt-4 rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Notes for this resource ({notes.length})</h2>
-          {!showNoteForm && (
-            <button onClick={() => setShowNoteForm(true)} className={secondaryBtn}>+ New note</button>
+      {showNotes && (
+        <div className="mt-3 rounded-lg border border-line bg-surface p-4 shadow-card">
+          {showNoteForm ? (
+            <form
+              noValidate
+              onSubmit={(e) => { e.preventDefault(); handleCreateNote(); }}
+              className="flex flex-col gap-2 sm:flex-row"
+            >
+              <input
+                autoFocus
+                aria-label="Note title"
+                placeholder="Note title"
+                value={noteTitle}
+                onChange={(e) => setNoteTitle(e.target.value)}
+                className={inputClass}
+              />
+              <div className="flex gap-2">
+                <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Creating..." : "Create"}</button>
+                <button
+                  type="button"
+                  onClick={() => { setShowNoteForm(false); setNoteTitle(""); setError(""); }}
+                  disabled={busy}
+                  className={secondaryBtn}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button onClick={() => setShowNoteForm(true)} className={softBtn}>+ New note</button>
           )}
-        </div>
 
-        {showNoteForm && (
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleCreateNote();
-            }}
-            className="mt-3 flex flex-col gap-2 sm:flex-row"
-          >
-            <input
-              autoFocus
-              aria-label="Note title"
-              placeholder="Note title"
-              value={noteTitle}
-              onChange={(e) => setNoteTitle(e.target.value)}
-              className={inputClass}
-            />
-            <div className="flex gap-2">
-              <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Creating..." : "Create"}</button>
-              <button
-                type="button"
-                onClick={() => { setShowNoteForm(false); setNoteTitle(""); setError(""); }}
-                disabled={busy}
-                className={secondaryBtn}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
-          {notesFailed && <p role="alert" className={bannerError}>Could not load the notes.</p>}
-          {!notesFailed && notes.length === 0 && (
-            <p className="text-sm text-muted">No notes yet. Write your thoughts about this resource here.</p>
-          )}
-          {notes.map((note) => (
-            <div key={note.id} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
-              <p className="min-w-0 truncate text-sm font-semibold">{note.title}</p>
-              <button onClick={() => router.push(`/notes/${note.id}`)} className={secondaryBtn}>Open</button>
-            </div>
-          ))}
+          <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
+            {notesFailed && <p role="alert" className={bannerError}>Could not load the notes.</p>}
+            {!notesFailed && notes.length === 0 && (
+              <p className="text-sm text-muted">No notes yet. Write your thoughts about this resource here.</p>
+            )}
+            {notes.map((note) => (
+              <div key={note.id} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
+                <p className="min-w-0 truncate text-sm font-semibold">{note.title}</p>
+                <button onClick={() => router.push(`/notes/${note.id}`)} className={secondaryBtn}>Open</button>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* the resource itself */}
-      <div className="mt-4">
+      <div className="mt-3">
         {resource.type === "PDF" && signedUrl && (
-          <>
-            <p className="mb-2 flex justify-end">
-              <a
-                href={signedUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${secondaryBtn} inline-flex items-center`}
-              >
-                Open in a new tab
-              </a>
-            </p>
-            <iframe
-              src={signedUrl}
-              title={resource.title}
-              className="h-[70vh] min-h-[24rem] w-full rounded-xl border border-line bg-surface"
-            />
-          </>
+          <iframe
+            src={signedUrl}
+            title={resource.title}
+            className="h-[calc(100vh-9rem)] min-h-[32rem] w-full rounded-lg border border-line bg-surface"
+          />
         )}
         {resource.type === "PDF" && !signedUrl && <p role="alert" className={bannerError}>Could not load the PDF.</p>}
 
         {resource.type === "VIDEO" &&
           (embedUrl ? (
-            <iframe
-              src={embedUrl}
-              title={resource.title}
-              allowFullScreen
-              className="aspect-video w-full rounded-xl border border-line bg-surface"
-            />
+            <iframe src={embedUrl} title={resource.title} allowFullScreen className="aspect-video w-full rounded-lg border border-line bg-surface" />
           ) : (
             <p className={bannerNotice}>This link can&apos;t be played here.</p>
           ))}
-        {resource.type === "VIDEO" && linkIsValid && (
-          <p className="mt-3">
-            <a
-              href={resource.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${secondaryBtn} inline-flex items-center`}
-            >
-              Open video in a new tab
-            </a>
-          </p>
-        )}
 
         {resource.type === "ARTICLE" && (
-          <div className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-6">
+          <div className="rounded-lg border border-line bg-surface p-4 shadow-card sm:p-6">
             <p className="text-sm text-muted">Most websites don&apos;t allow being shown inside another page.</p>
             {linkIsValid ? (
-              <a
-                href={resource.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${primaryBtn} mt-3 inline-flex items-center`}
-              >
+              <a href={resource.url} target="_blank" rel="noopener noreferrer" className={`${primaryBtn} mt-3 inline-flex items-center`}>
                 Open article in a new tab
               </a>
             ) : (

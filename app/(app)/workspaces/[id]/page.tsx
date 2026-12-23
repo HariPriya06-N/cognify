@@ -3,7 +3,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
 import NotesTab from "@/components/NotesTab";
 import AskAIPanel from "@/components/AskAIPanel";
-import SummarizeButton from "@/components/SummarizeButton";
+import SplitLayout from "@/components/SplitLayout";
+import { useDocumentTitle } from "@/components/useDocumentTitle";
 import Skeleton from "@/components/Skeleton";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
@@ -12,10 +13,13 @@ import {
   selectClass,
   primaryBtn,
   secondaryBtn,
-  dangerBtn,
   bannerError,
   bannerNotice,
   backBtn,
+  softBtn,
+  cardClass,
+  iconBtn,
+  iconBtnDanger,
 } from "@/components/ui";
 
 type Workspace = {
@@ -41,8 +45,8 @@ const typeLabel: Record<string, string> = {
 };
 
 const tabClass = (on: boolean) =>
-  `min-h-11 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 lg:flex-none lg:px-6 ${
-    on ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink"
+  `-mb-px inline-flex min-h-11 flex-1 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors duration-150 lg:flex-none ${
+    on ? "border-accent text-accent-ink" : "border-transparent text-muted hover:text-ink"
   }`;
 
 export default function WorkspacePage() {
@@ -50,6 +54,7 @@ export default function WorkspacePage() {
   const router = useRouter();
   const toast = useToast();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  useDocumentTitle(workspace?.name ?? "");
   const [notFound, setNotFound] = useState(false);
   const [resources, setResources] = useState<Resource[]>([]);
   const [title, setTitle] = useState("");
@@ -73,6 +78,17 @@ export default function WorkspacePage() {
   const [activeTab, setActiveTab] = useState(
     searchParams.get("tab") || "resources",
   );
+  const [notesCount, setNotesCount] = useState<number | null>(null);
+  // note count for the header chip (read-only; NotesTab keeps it up to date later)
+  useEffect(() => {
+    fetch(`/api/workspaces/${id}/notes`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.getNotes) setNotesCount(d.getNotes.length);
+      })
+      .catch(() => {});
+  }, [id]);
+
   const loadWorkspace = async () => {
     setLoadFailed(false);
     try {
@@ -124,7 +140,7 @@ export default function WorkspacePage() {
 
   if (notFound) {
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-line bg-surface p-8 text-center shadow-card">
+      <div className="mx-auto max-w-md rounded-lg border border-line bg-surface p-8 text-center shadow-card">
         <p className="text-lg font-semibold">Workspace not found</p>
         <p className="mt-1 text-sm text-muted">It may have been deleted.</p>
         <button onClick={() => router.push("/dashboard")} className={`${primaryBtn} mt-4`}>
@@ -135,7 +151,7 @@ export default function WorkspacePage() {
   }
   if (loadFailed) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-danger-line bg-danger-bg p-4 text-danger-ink sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-lg border border-danger-line bg-danger-bg p-4 text-danger-ink sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm">Could not load this workspace.</p>
         <button onClick={loadWorkspace} className={secondaryBtn}>Try again</button>
       </div>
@@ -293,7 +309,7 @@ export default function WorkspacePage() {
         return;
       }
       const data = await response.json();
-      setResources((prev) => prev.map((r) => (r.id === resourceId ? data.updateResource : r)));
+      setResources((prev) => prev.map((r) => (r.id === resourceId ? { ...r, ...data.updateResource } : r)));
       setEditingId(null);
       toast.success("Title saved");
     } catch {
@@ -305,27 +321,40 @@ export default function WorkspacePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div>
+     <SplitLayout
+       mobileTabs={false}
+       showSideOnMobile={showAskMobile}
+       main={
+      <div className="min-w-0 space-y-4">
       <div>
-        <button
-          onClick={() => router.push("/dashboard")}
-          className={backBtn}
-        >
-          ← Back
+        <button onClick={() => router.push("/dashboard")} className={backBtn}>
+          ← Dashboard
         </button>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{workspace.name}</h1>
-        {workspace.description && (
-          <p className="mt-1 text-base text-muted">{workspace.description}</p>
-        )}
+              <div className="mt-2">
+          <h1 className="break-words font-display text-2xl font-extrabold text-accent sm:text-3xl">{workspace.name}</h1>
+          {workspace.description && (
+            <p className="mt-3 text-base text-muted">{workspace.description}</p>
+          )}
+          {!resourcesLoading && !resourcesFailed && (
+            <p className="mt-4 border-t border-line pt-3 text-sm font-medium text-muted">
+              {resources.length} {resources.length === 1 ? "resource" : "resources"}
+              {notesCount !== null && ` · ${notesCount} ${notesCount === 1 ? "note" : "notes"}`}
+            </p>
+          )}
+        </div>
       </div>
 
-      <div role="tablist" className="flex w-full gap-1 rounded-xl border border-line bg-sidebar p-1 lg:w-fit">
+      <div role="tablist" className="flex w-full gap-1 border-b border-line">
         <button
           role="tab"
           aria-selected={activeTab === "resources" && !showAskMobile}
           onClick={() => { setActiveTab("resources"); setShowAskMobile(false); }}
           className={tabClass(activeTab === "resources" && !showAskMobile)}
         >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+          </svg>
           Resources
         </button>
         <button
@@ -334,6 +363,10 @@ export default function WorkspacePage() {
           onClick={() => { setActiveTab("notes"); setShowAskMobile(false); }}
           className={tabClass(activeTab === "notes" && !showAskMobile)}
         >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+            <path d="M14 3v5h5M9 13h6M9 17h6" />
+          </svg>
           Notes
         </button>
         <button
@@ -342,16 +375,18 @@ export default function WorkspacePage() {
           onClick={() => setShowAskMobile(true)}
           className={`${tabClass(showAskMobile)} lg:hidden`}
         >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
+          </svg>
           Ask AI
         </button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:items-start">
         <div className={`min-w-0 space-y-4 ${showAskMobile ? "hidden lg:block" : ""}`}>
           {activeTab === "resources" && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold">Resources</h2>
+                <h2 className="font-display text-lg font-bold">Resources</h2>
                 <button onClick={() => setShowForm(true)} className={primaryBtn}>+ Add a Resource</button>
               </div>
               {error && <p role="alert" className={bannerError}>{error}</p>}
@@ -361,7 +396,7 @@ export default function WorkspacePage() {
                 <form
                   noValidate
                   onSubmit={(e) => { e.preventDefault(); handleCreate(); }}
-                  className="space-y-4 rounded-xl border border-line bg-surface p-5 shadow-card"
+                  className="space-y-4 rounded-lg border border-line bg-surface p-5 shadow-card"
                 >
                   <h3 className="text-lg font-semibold">Add a resource</h3>
                   <div>
@@ -430,102 +465,130 @@ export default function WorkspacePage() {
                 </div>
               )}
               {!resourcesLoading && resourcesFailed && (
-                <div className="flex flex-col gap-3 rounded-xl border border-danger-line bg-danger-bg p-4 text-danger-ink sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 rounded-lg border border-danger-line bg-danger-bg p-4 text-danger-ink sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm">Could not load the resources.</p>
                   <button onClick={loadResources} className={secondaryBtn}>Try again</button>
                 </div>
               )}
               {!resourcesLoading && !resourcesFailed && resources.length === 0 && (
-                <div className="rounded-xl border border-dashed border-line-strong bg-surface p-8 text-center">
+                <div className="rounded-lg border border-dashed border-line-strong bg-surface p-8 text-center">
                   <p className="text-base font-semibold">No resources yet.</p>
                   <p className="mt-1 text-sm text-muted">Add your first PDF, article or video with the + Add a Resource button.</p>
                 </div>
               )}
 
-              <div className="space-y-3">
+                           <div className="space-y-3">
                 {resources.map((r) => (
                   <div
                     key={r.id}
-                    className={`rounded-xl border bg-surface p-4 shadow-card ${
-                      r.id === highlightId ? "border-accent ring-2 ring-accent" : "border-line"
-                    }`}
+                    className={`${cardClass} flex items-start gap-3 ${r.id === highlightId ? "ring-2 ring-accent" : ""}`}
                   >
-                    {editingId === r.id ? (
-                      <form
-                        noValidate
-                        onSubmit={(e) => { e.preventDefault(); handleEdit(r.id); }}
-                        className="flex flex-col gap-2 sm:flex-row"
-                      >
-                        <input
-                          autoFocus
-                          aria-label="Resource title"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          className={inputClass}
-                        />
-                        <div className="flex gap-2">
-                          <button type="submit" className={`${primaryBtn} flex-1`}>Save</button>
-                          <button type="button" onClick={() => setEditingId(null)} className={secondaryBtn}>Cancel</button>
-                        </div>
-                      </form>
-                    ) : (
-                      <div className="flex items-start gap-3">
-                        <span className="mt-0.5 shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent-ink">
-                          {typeLabel[r.type] ?? r.type}
-                        </span>
-                        <p className="min-w-0 flex-1 break-words text-base font-semibold">{r.title}</p>
-                      </div>
-                    )}
-
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      {editingId !== r.id && (
-                        <>
-                          <button onClick={() => handleOpen(r)} className={secondaryBtn}>Open</button>
-                          <button onClick={() => startEdit(r)} className={secondaryBtn}>Edit</button>
-                        </>
+                    <div
+                      aria-hidden="true"
+                      title={typeLabel[r.type] ?? r.type}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"
+                    >
+                      {r.type === "PDF" ? (
+                        <span className="text-sm font-bold">PDF</span>
+                      ) : r.type === "VIDEO" ? (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M10 8.5v7l6-3.5Z" />
+                        </svg>
+                      ) : (
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+                          <path d="M14 3v5h5M9 13h6M9 17h6" />
+                        </svg>
                       )}
-                      <select
-                        aria-label="Status"
-                        value={r.status}
-                        onChange={(e) => handleStatusChange(r.id, e.target.value)}
-                        className={selectClass}
-                      >
-                        <option value="NOT_STARTED">Not Started</option>
-                        <option value="IN_PROGRESS">In Progress</option>
-                        <option value="DONE">Done</option>
-                      </select>
-                      <button onClick={() => setDeleteTarget(r)} className={`${dangerBtn} ml-auto`}>Delete</button>
                     </div>
 
-                    {r.type !== "VIDEO" && (
-                      <div className="mt-3 space-y-2 border-t border-line pt-3">
-                        {r._count && (
-                          <p
-                            className={`text-sm font-medium ${
-                              r._count.chunks > 0 ? "text-ok-ink" : "text-warn-ink"
-                            }`}
-                          >
-                            {r._count.chunks > 0
-                              ? "Searchable by AI"
-                              : "Not searchable by AI (no readable text found)"}
-                          </p>
+                    <div className="min-w-0 flex-1">
+                      {editingId === r.id ? (
+                        <form
+                          noValidate
+                          onSubmit={(e) => { e.preventDefault(); handleEdit(r.id); }}
+                          className="flex flex-col gap-2 sm:flex-row"
+                        >
+                          <input
+                            autoFocus
+                            aria-label="Resource title"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            className={inputClass}
+                          />
+                          <div className="flex gap-2">
+                            <button type="submit" className={`${primaryBtn} flex-1`}>Save</button>
+                            <button type="button" onClick={() => setEditingId(null)} className={secondaryBtn}>Cancel</button>
+                          </div>
+                        </form>
+                      ) : (
+                        <p className="flex min-h-10 items-center break-words text-base font-semibold">{r.title}</p>
+                      )}
+
+                      {r.type === "VIDEO" ? (
+                        <p className="text-sm text-muted">Not searchable by AI (videos aren&apos;t supported yet)</p>
+                      ) : r._count && (
+                        r._count.chunks > 0 ? (
+                          <p className="text-sm font-medium text-violet">Searchable by AI</p>
+                        ) : (
+                          <p className="text-sm font-medium text-warn-ink">Not searchable by AI (no readable text found)</p>
+                        )
+                      )}
+
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {editingId !== r.id && (
+                          <button onClick={() => handleOpen(r)} className={softBtn}>Open</button>
                         )}
-                        <SummarizeButton resourceId={r.id} />
+                        <div className="flex items-center gap-1">
+                          <span
+                            aria-hidden="true"
+                            className={`h-2 w-2 rounded-full ${
+                              r.status === "DONE" ? "bg-ok-ink" : r.status === "IN_PROGRESS" ? "bg-warn-ink" : "bg-line-strong"
+                            }`}
+                          />
+                          <select
+                            aria-label="Status"
+                            value={r.status}
+                            onChange={(e) => handleStatusChange(r.id, e.target.value)}
+                            className="min-h-11 rounded-lg border border-transparent bg-transparent px-1 text-sm text-muted hover:border-line-strong"
+                          >
+                            <option value="NOT_STARTED">Not Started</option>
+                            <option value="IN_PROGRESS">In Progress</option>
+                            <option value="DONE">Done</option>
+                          </select>
+                        </div>
+                        <div className="ml-auto flex">
+                          {editingId !== r.id && (
+                            <button onClick={() => startEdit(r)} aria-label={`Edit ${r.title}`} className={iconBtn}>
+                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M4 20h4L19 9l-4-4L4 16z" />
+                              </svg>
+                            </button>
+                          )}
+                          <button onClick={() => setDeleteTarget(r)} aria-label={`Delete ${r.title}`} className={iconBtnDanger}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 ))}
               </div>
             </>
           )}
 
-          {activeTab === "notes" && <NotesTab workspaceId={id}></NotesTab>}
-        </div>
-
-        <div className={`min-w-0 lg:sticky lg:top-20 ${showAskMobile ? "" : "hidden lg:block"}`}>
-          <AskAIPanel workspaceId={id} workspaceName={workspace.name} />
+          {activeTab === "notes" && <NotesTab workspaceId={id} onCountChange={setNotesCount} />}
         </div>
       </div>
+
+       }
+       renderSide={(onClose) => (
+         <AskAIPanel workspaceId={id} workspaceName={workspace.name} onClose={onClose} />
+       )}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

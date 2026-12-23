@@ -45,11 +45,11 @@ export default function ConfirmDialog({
       onClick={(e) => {
         if (e.target === ref.current && !busy) onCancel();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-0 text-ink shadow-card-hover backdrop:bg-black/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-card-hover backdrop:bg-accent/30 backdrop:backdrop-blur-sm"
     >
       <div className="p-6">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="mt-2 text-sm leading-6 text-muted">{message}</p>
+        <h2 className="break-words font-display text-lg font-bold text-accent">{title}</h2>
+        <p className="mt-2 break-words text-sm leading-6 text-muted">{message}</p>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
