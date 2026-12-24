@@ -172,14 +172,19 @@ export default function Dashboard() {
     link=`/resources/${cp.lastResourceId}`;
   }
 
-   return(
+   // a new user has no workspaces yet
+  const isNew = !loading && !error && workspace.length === 0;
+
+  return(
     <div className="mx-auto max-w-5xl space-y-8">
 
       <header>
         <h1 className="font-display text-2xl font-extrabold text-accent sm:text-3xl">
-          Welcome back{userName && <>, <span>{userName}</span></>}
+          {isNew ? "Welcome to Cognify" : loading ? "Welcome" : "Welcome back"}{userName && <>, <span>{userName}</span></>}
         </h1>
-        <p className="mt-1 text-base text-muted">Pick up where you left off.</p>
+        <p className="mt-1 text-base text-muted">
+          {isNew ? "Small steps every day turn into real knowledge." : loading ? "\u00a0" : "Pick up where you left off."}
+        </p>
       </header>
 
       {error && <p role="alert" className={bannerError}>{error}</p>}

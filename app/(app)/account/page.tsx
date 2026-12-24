@@ -6,7 +6,7 @@ import PasswordInput from "@/components/PasswordInput";
 import Skeleton from "@/components/Skeleton";
 import { useToast } from "@/components/ToastProvider";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
-import { inputClass, primaryBtn, secondaryBtn, dangerBtn, bannerError, cardClass } from "@/components/ui";
+import { inputClass, primaryBtn, secondaryBtn, dangerBtn, bannerError, cardClass, iconBtn } from "@/components/ui";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -129,7 +129,19 @@ export default function AccountPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <h1 className="font-display text-2xl font-extrabold text-accent sm:text-3xl">Account</h1>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => (window.history.length > 1 ? router.back() : router.push("/dashboard"))}
+          aria-label="Back"
+          className={`${iconBtn} shrink-0`}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <h1 className="font-display text-2xl font-extrabold text-accent sm:text-3xl">Account</h1>
+      </div>
 
       <form
         noValidate
