@@ -187,7 +187,8 @@ if(!getWorkspace || getWorkspace.userId!==decoded.userID){
 
 const getResources=await prisma.resource.findMany({
   where:{workspaceId:id},
-  include:{ _count:{ select:{ chunks:true } } } // how many searchable pieces each resource has
+  include:{ _count:{ select:{ chunks:true } } }, // how many searchable pieces each resource has
+  orderBy:{ createdAt:"desc" }
 })
 return Response.json({getResources},{status:200})
 

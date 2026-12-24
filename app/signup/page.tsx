@@ -87,7 +87,7 @@ export default function SignUp(){
                 )}
                 <div className="rounded-lg border border-warn-line bg-warn-bg p-3 text-sm leading-6 text-warn-ink">
                     <p>
-                        Cognify uses Google&apos;s Gemini API on its free tier. The text of your notes, PDFs and links, and your questions, are sent to Google to answer them. On the free tier, Google may use this content, and reviewers may read it, to improve its products. Please do not add sensitive, confidential or personal information. Your files are stored with Supabase.
+                        Cognify uses Google&apos;s Gemini API on its free tier. The text of your notes, files and links, and your questions, are sent to Google to answer them. On the free tier, Google may use this content, and reviewers may read it, to improve its products. Please do not add sensitive, confidential or personal information. Your files are stored with Supabase.
                     </p>
                     <p className="mt-2">
                         <Link href="/privacy" className="font-semibold underline">Read the privacy page</Link>

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 const sections = [
   {
     title: "What Cognify stores",
-    text: "Your email address and a scrambled (hashed) version of your password. Your workspaces, notes, links and uploaded PDF files. The text of your material, cut into pieces with number codes so it can be searched. Your saved AI chats.",
+    text: "Your email address, your display name and a scrambled (hashed) version of your password. Your workspaces, notes, links and uploaded PDF, Word and TXT files. The text of your material, cut into pieces with number codes so it can be searched. Your saved AI chats.",
   },
   {
     title: "What is sent to Google",
@@ -25,7 +25,7 @@ const sections = [
   },
   {
     title: "Deleting your content",
-    text: "Deleting a workspace removes its notes, resources, uploaded files and AI chats. Deleting a whole account is not available yet.",
+    text: "Deleting a workspace removes its notes, resources, uploaded files and AI chats. You can also delete your whole account from the Account page. This removes your login details, workspaces, notes, files and chats.",
   },
   {
     title: "Age",
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Privacy</h1>
+        <h1 className="font-display text-3xl font-extrabold text-accent sm:text-4xl">Privacy</h1>
         <p className="mt-3 text-base leading-7 text-muted">
           Short and plain: what Cognify keeps, and what leaves it.
         </p>

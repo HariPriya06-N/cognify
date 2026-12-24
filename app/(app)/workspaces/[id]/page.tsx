@@ -40,9 +40,16 @@ type Resource = {
 
 const typeLabel: Record<string, string> = {
   PDF: "PDF",
+  DOCX: "Word",
+  TXT: "Text",
   VIDEO: "Video",
   ARTICLE: "Article",
 };
+
+// short label inside the square icon of a file row
+const fileTile: Record<string, string> = { PDF: "PDF", DOCX: "DOC", TXT: "TXT" };
+
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 const tabClass = (on: boolean) =>
   `-mb-px inline-flex min-h-11 flex-1 items-center justify-center gap-2 border-b-2 px-4 text-sm font-semibold transition-colors duration-150 lg:flex-none ${
@@ -138,6 +145,32 @@ export default function WorkspacePage() {
     loadResources();
   }, [id]);
 
+  // rows whose text is still being read: check every 3 seconds, give up after 60
+  const [preparing, setPreparing] = useState<string[]>([]);
+  useEffect(() => {
+    if (preparing.length === 0) return;
+    let tries = 0;
+    const timer = setInterval(async () => {
+      tries++;
+      try {
+        const response = await fetch(`/api/workspaces/${id}/resources`);
+        if (!response.ok) return;
+        const list: Resource[] = (await response.json()).getResources;
+        const done = preparing.filter(
+          (rid) => tries >= 20 || (list.find((x) => x.id === rid)?._count?.chunks ?? 0) > 0,
+        );
+        if (done.length === 0) return;
+        setResources((prev) =>
+          prev.map((r) => (done.includes(r.id) ? { ...r, _count: list.find((x) => x.id === r.id)?._count } : r)),
+        );
+        setPreparing((p) => p.filter((rid) => !done.includes(rid)));
+      } catch {
+        // network blip: the next round tries again
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [preparing, id]);
+
   if (notFound) {
     return (
       <div className="mx-auto max-w-md rounded-lg border border-line bg-surface p-8 text-center shadow-card">
@@ -183,11 +216,21 @@ export default function WorkspacePage() {
       setError("Enter a title");
       return;
     }
-    if (type === "PDF" && !file) {
-      setError("Choose a PDF file");
-      return;
+    if (type === "FILE") {
+      if (!file) {
+        setError("Choose a file");
+        return;
+      }
+      if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
+        setError("Choose a PDF, Word (.docx) or TXT file. Save an old .doc file as .docx first.");
+        return;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        setError("File is too large (max 4 MB)");
+        return;
+      }
     }
-    if (type !== "PDF") {
+    if (type !== "FILE") {
       if (!url.trim()) {
         setError("Enter a link");
         return;
@@ -200,7 +243,7 @@ export default function WorkspacePage() {
     setSubmitting(true);
     try {
       let response: Response;
-      if (type === "PDF" && file) {
+      if (type === "FILE" && file) {
         const formData = new FormData();
         formData.append("title", title);
         formData.append("file", file);
@@ -224,7 +267,10 @@ export default function WorkspacePage() {
         setError(data?.message || "Could not add the resource");
         return;
       }
-      setResources((prev) => [...prev, data.newResource]);
+      const failed = data.indexing === "no_text" || data.indexing === "failed";
+      if (type !== "VIDEO" && !failed) setPreparing((p) => [...p, data.newResource.id]);
+      // newest first
+      setResources((prev) => [failed ? { ...data.newResource, _count: { chunks: 0 } } : data.newResource, ...prev]);
       resetForm();
       toast.success("Resource added");
       if (data.indexing === "no_text") {
@@ -416,24 +462,24 @@ export default function WorkspacePage() {
                       <select
                         id="res-type"
                         value={type}
-                        onChange={(e) => setType(e.target.value)}
+                        onChange={(e) => { setType(e.target.value); setFile(null); }}
                         className={`${selectClass} w-full`}
                       >
                         <option value="ARTICLE">Article</option>
                         <option value="VIDEO">Video</option>
-                        <option value="PDF">PDF</option>
+                        <option value="FILE">File</option>
                       </select>
                     </div>
                     <div>
                       <label htmlFor="res-source" className="mb-1 block text-sm font-medium">
-                        {type === "PDF" ? "PDF file" : "Link"}
+                        {type === "FILE" ? "PDF, Word or TXT (max 4 MB)" : "Link"}
                       </label>
-                      {type === "PDF" ? (
-                        <input
+                    {type === "FILE" ? (
+                                        <input
                           id="res-source"
-                          key="pdf-file"
+                          key="file-input"
                           type="file"
-                          accept="application/pdf"
+                          accept=".pdf,.docx,.txt"
                           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                           className="block w-full text-sm text-muted file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-accent-soft file:px-4 file:text-sm file:font-semibold file:text-accent-ink"
                         />
@@ -473,7 +519,7 @@ export default function WorkspacePage() {
               {!resourcesLoading && !resourcesFailed && resources.length === 0 && (
                 <div className="rounded-lg border border-dashed border-line-strong bg-surface p-8 text-center">
                   <p className="text-base font-semibold">No resources yet.</p>
-                  <p className="mt-1 text-sm text-muted">Add your first PDF, article or video with the + Add a Resource button.</p>
+                  <p className="mt-1 text-sm text-muted">Add your first file, article or video with the + Add a Resource button.</p>
                 </div>
               )}
 
@@ -488,8 +534,8 @@ export default function WorkspacePage() {
                       title={typeLabel[r.type] ?? r.type}
                       className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"
                     >
-                      {r.type === "PDF" ? (
-                        <span className="text-sm font-bold">PDF</span>
+                      {fileTile[r.type] ? (
+                        <span className="text-xs font-bold">{fileTile[r.type]}</span>
                       ) : r.type === "VIDEO" ? (
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round">
                           <circle cx="12" cy="12" r="9" />
@@ -526,7 +572,9 @@ export default function WorkspacePage() {
                         <p className="flex min-h-10 items-center break-words text-base font-semibold">{r.title}</p>
                       )}
 
-                      {r.type === "VIDEO" ? (
+                      {preparing.includes(r.id) ? (
+                        <p role="status" className="text-sm text-muted">Preparing for AI...</p>
+                      ) : r.type === "VIDEO" ? (
                         <p className="text-sm text-muted">Not searchable by AI (videos aren&apos;t supported yet)</p>
                       ) : r._count && (
                         r._count.chunks > 0 ? (

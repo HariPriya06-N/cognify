@@ -166,7 +166,8 @@ export default function Note(){
                 return;
             }
             const data=await response.json();
-            const link=data.getResource.type==="PDF" ? data.signedUrl : data.getResource.url;
+            // files have a signed link; articles and videos use their own web address
+const link=data.signedUrl || (/^https?:\/\//i.test(data.getResource.url) ? data.getResource.url : null);
             if(link){
                 window.open(link,"_blank","noopener,noreferrer");
             }else{

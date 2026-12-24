@@ -19,7 +19,7 @@ type Resource = {
   workspaceId: string;
 };
 
-const TYPE_LABEL: Record<string, string> = { PDF: "PDF", VIDEO: "Video", ARTICLE: "Article" };
+const TYPE_LABEL: Record<string, string> = { PDF: "PDF", DOCX: "Word", TXT: "Text", VIDEO: "Video", ARTICLE: "Article" };
 
 // Turns a normal YouTube link into an embed link, or returns null
 function getYouTubeEmbedUrl(url: string): string | null {
@@ -211,6 +211,7 @@ export default function ResourceViewPage() {
 
   const embedUrl = resource.type === "VIDEO" ? getYouTubeEmbedUrl(resource.url) : null;
   const linkIsValid = /^https?:\/\//i.test(resource.url);
+  const showsInPage = resource.type === "PDF" || resource.type === "TXT";
 
   const mainContent = (
     <div>
@@ -226,9 +227,9 @@ export default function ResourceViewPage() {
           </svg>
         </button>
         <h1 className="min-w-0 flex-1 truncate font-display text-xl font-extrabold text-accent sm:text-2xl">{resource.title}</h1>
-        {((resource.type === "PDF" && signedUrl) || (resource.type === "VIDEO" && linkIsValid)) && (
+        {((showsInPage && signedUrl) || (resource.type === "VIDEO" && linkIsValid)) && (
           <a
-            href={resource.type === "PDF" ? signedUrl! : resource.url}
+            href={showsInPage ? signedUrl! : resource.url}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-accent hover:underline"
@@ -326,14 +327,26 @@ export default function ResourceViewPage() {
 
       {/* the resource itself */}
       <div className="mt-3">
-        {resource.type === "PDF" && signedUrl && (
+        {showsInPage && signedUrl && (
           <iframe
             src={signedUrl}
             title={resource.title}
             className="h-[calc(100vh-9rem)] min-h-[32rem] w-full rounded-lg border border-line bg-surface"
           />
         )}
-        {resource.type === "PDF" && !signedUrl && <p role="alert" className={bannerError}>Could not load the PDF.</p>}
+        {showsInPage && !signedUrl && <p role="alert" className={bannerError}>Could not load the file.</p>}
+
+        {resource.type === "DOCX" && (
+          <div className="rounded-lg border border-line bg-surface p-6 text-center shadow-card sm:p-10">
+            <p className="font-display text-lg font-bold">Word document</p>
+            <p className="mt-1 text-sm text-muted">Browsers can&apos;t show Word files. Download it to read, or use Summarize and Ask AI here.</p>
+            {signedUrl ? (
+              <a href={signedUrl} className={`${primaryBtn} mt-4 inline-flex items-center`}>Download</a>
+            ) : (
+              <p role="alert" className={`${bannerError} mt-4`}>Could not load the file.</p>
+            )}
+          </div>
+        )}
 
         {resource.type === "VIDEO" &&
           (embedUrl ? (
