@@ -3,6 +3,8 @@ import { getUserFromToken } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { badRequest, cleanText, readJson } from "@/lib/validate";
+import { isFileType } from "@/lib/file-types";
+
 
 const STATUSES = ["NOT_STARTED", "IN_PROGRESS", "DONE"];
 
@@ -25,10 +27,10 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
     }
 
  let signedUrl = null;
-if (getResource.type === "PDF") {
+if (isFileType(getResource.type)) {
   const { data } = await supabase.storage
     .from("resources")
-    .createSignedUrl(getResource.url, 3600);
+    .createSignedUrl(getResource.url, 3600, { download: getResource.type === "DOCX" });
   signedUrl = data?.signedUrl ?? null;
 }
 
@@ -113,7 +115,7 @@ export async function DELETE(request:NextRequest,{params}:{params:Promise<{id:st
     return Response.json({message : "Not Found"}, {status : 404});
   }
 
-  if(getResource.type==="PDF"){
+  if(isFileType(getResource.type)){
     const {error}=await supabase.storage
       .from("resources")
       .remove([getResource.url]);

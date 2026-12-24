@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserFromToken } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { badRequest, cleanText, readJson } from "@/lib/validate";
-
+import { FILE_TYPES } from "@/lib/file-types";
 
 export async function GET(
   request: NextRequest,
@@ -96,7 +96,7 @@ export async function DELETE(request : NextRequest , {params}: {params : Promise
     }
 
        const pdfs = await prisma.resource.findMany({
-        where : {workspaceId : id, type : "PDF"},
+        where : {workspaceId : id, type : { in : [...FILE_TYPES] }},
         select : {url : true},
     });
     const filePaths = pdfs.map((r) => r.url).filter((u): u is string => !!u);

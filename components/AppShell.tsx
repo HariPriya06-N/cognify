@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Sidebar, { type SidebarWorkspace } from "@/components/Sidebar";
-import { cleanName } from "@/components/displayName";
+import Link from "next/link";
 
 function sectionName(path: string) {
   if (path.startsWith("/dashboard")) return "Dashboard";
@@ -10,6 +10,7 @@ function sectionName(path: string) {
   if (path.startsWith("/workspaces")) return "Workspace";
   if (path.startsWith("/notes")) return "Note";
   if (path.startsWith("/resources")) return "Resource";
+  if (path.startsWith("/account")) return "Account";
   return "Cognify";
 }
 
@@ -52,14 +53,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     fetch("/api/me")
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        // 401: the token is bad or the account is gone, so clear the cookie and leave
+        if (r.status === 401) {
+          await fetch("/api/logout", { method: "POST" });
+          window.location.href = "/login";
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      })
       .then((d) => {
-        if (!cancelled && d?.name) setName(cleanName(d.name));
+        if (!cancelled && d?.name) setName(d.name);
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // the Account page announces a new display name
+  useEffect(() => {
+    const onProfile = (e: Event) => setName((e as CustomEvent<string>).detail);
+    window.addEventListener("profile-changed", onProfile);
+    return () => window.removeEventListener("profile-changed", onProfile);
   }, []);
 
   // remember in this browser whether the sidebar was hidden
@@ -149,12 +165,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </svg>
           </button>
           <span className="text-sm font-semibold text-ink">{sectionName(pathname)}</span>
-          <div
-            className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-ink"
+          <Link
+            href="/account"
+            aria-label="Your account"
             title={name}
+            className="ml-auto flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-ink"
           >
             {initial}
-          </div>
+          </Link>
         </header>
 
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8">

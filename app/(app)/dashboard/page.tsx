@@ -5,7 +5,7 @@ import Skeleton from "@/components/Skeleton";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CreateWorkspaceDialog from "@/components/CreateWorkspaceDialog";
 import {useToast} from "@/components/ToastProvider";
-import {cleanName} from "@/components/displayName";
+
 import {useDocumentTitle} from "@/components/useDocumentTitle";
 import {inputClass,primaryBtn,secondaryBtn,softBtn,iconBtn,iconBtnDanger,cardClass,bannerError} from "@/components/ui";
 
@@ -88,7 +88,7 @@ export default function Dashboard() {
     let cancelled=false;
     fetch("/api/me")
       .then((r)=>(r.ok ? r.json() : null))
-      .then((d)=>{ if(!cancelled && d?.name) setUserName(cleanName(d.name)); })
+      .then((d)=>{ if(!cancelled && d?.name) setUserName(d.name); })
       .catch(()=>{});
     return ()=>{ cancelled=true; };
   },[])

@@ -1,4 +1,5 @@
 import { extractText, getDocumentProxy } from "unpdf";
+import mammoth from "mammoth";
 import { prisma } from "@/lib/prisma";
 import { chunkText } from "@/lib/chunk-text";
 import { embedDocuments } from "@/lib/embed";
@@ -10,6 +11,15 @@ export async function extractPdfText(bytes: Uint8Array): Promise<string> {
   return text;
 }
 
+
+export async function extractFileText(type: "PDF" | "DOCX" | "TXT", bytes: Uint8Array): Promise<string> {
+  if (type === "PDF") return extractPdfText(bytes);
+  if (type === "DOCX") {
+    const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
+    return value;
+  }
+  return new TextDecoder("utf-8").decode(bytes);
+}
 
 export async function indexText(source: Source, text: string): Promise<number> {
   const chunks = chunkText(text);

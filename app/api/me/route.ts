@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getUserFromToken } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { badRequest, cleanText, readJson } from "@/lib/validate";
+import { FILE_TYPES } from "@/lib/file-types";
 
 const notLoggedIn = () => Response.json({ message: "Not Authenticated" }, { status: 401 });
 
@@ -52,7 +53,7 @@ export async function DELETE(request: NextRequest) {
 
   // remember the file paths before the rows are gone
   const pdfs = await prisma.resource.findMany({
-    where: { type: "PDF", workspace: { userId: user.id } },
+    where: { type: { in: [...FILE_TYPES] }, workspace: { userId: user.id } },
     select: { url: true },
   });
 

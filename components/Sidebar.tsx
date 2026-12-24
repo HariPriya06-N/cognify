@@ -123,7 +123,9 @@ export default function Sidebar({
       <div className="flex-1" />
 
       <div className="border-t border-line px-2 pt-3">
-        <p className="truncate text-sm font-semibold capitalize">{userName || "Your account"}</p>
+        <Link href="/account" onClick={onNavigate} className="block truncate py-1 text-sm font-semibold hover:text-accent">
+          {userName || "Your account"}
+        </Link>
         <LogoutButton />
       </div>
       <CreateWorkspaceDialog open={createOpen} onClose={() => setCreateOpen(false)} onCreated={onNavigate} />

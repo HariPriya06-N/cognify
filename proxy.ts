@@ -37,5 +37,6 @@ export const config = {
     "/resources/:path*",
     "/workspaces/:path*",
     "/notes/:path*",
+    "/account/:path*",
   ],
 };

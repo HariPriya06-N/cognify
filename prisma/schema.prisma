@@ -49,6 +49,8 @@ model Workspace{
     PDF
     VIDEO
     ARTICLE
+    DOCX
+    TXT
   }
 
   model Resource {
