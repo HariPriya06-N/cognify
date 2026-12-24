@@ -641,7 +641,7 @@ export default function WorkspacePage() {
       <ConfirmDialog
         open={deleteTarget !== null}
         title="Delete this resource?"
-        message={`"${deleteTarget?.title ?? ""}" and its searchable text will be deleted. This cannot be undone.`}
+        message={`"${deleteTarget?.title ?? ""}" and its searchable text will be deleted. Notes linked to it are kept. This cannot be undone.`}
         confirmLabel="Delete resource"
         danger
         busy={deleting}

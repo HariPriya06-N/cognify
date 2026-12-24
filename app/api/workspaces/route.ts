@@ -58,6 +58,7 @@ export async function GET(request : NextRequest){
 
     const getWorkspaces= await prisma.workspace.findMany({
         where : { userId : decoded.userID },
+        orderBy : { createdAt : "desc" },
         select : {
             id : true,
             name: true,
