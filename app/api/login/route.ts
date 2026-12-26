@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   await prisma.loginAttempt.deleteMany({ where: { email: emailKey } }); // a good login clears the count
 
   const token = jwt.sign(
-    { userID: user.id, email: user.email }, // Payload — the data embedded inside the token, identifying this user
+    { userID: user.id, email: user.email, tokenVersion: user.tokenVersion }, // Payload — the data embedded inside the token, identifying this user
     process.env.JWT_SECRET!, // Secret key used to sign the token, so it can't be forged; ! tells TypeScript "trust me, this exists"
     { expiresIn: "7d" } // Token automatically becomes invalid after 7 days
   );

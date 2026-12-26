@@ -9,7 +9,7 @@ import { FILE_TYPES } from "@/lib/file-types";
 const notLoggedIn = () => Response.json({ message: "Not Authenticated" }, { status: 401 });
 
 async function findUser(request: NextRequest) {
-  const decoded = getUserFromToken(request);
+  const decoded = await getUserFromToken(request);
   if (!decoded) return null;
   return prisma.user.findUnique({ where: { id: decoded.userID } });
 }

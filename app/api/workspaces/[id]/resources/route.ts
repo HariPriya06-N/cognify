@@ -29,7 +29,7 @@ function looksRight(type: string, bytes: Uint8Array) {
 
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
     const {id}=await params;
-    const decoded=getUserFromToken(request);
+    const decoded=await getUserFromToken(request);
     if(!decoded){
     return NextResponse.json({message:"Not Authorized"},{status:401})
 }
@@ -173,7 +173,7 @@ return Response.json({ message: "File uploaded successfully", newResource, index
 export async function GET(request:NextRequest,{params}:{params:Promise<{id:string}>}){
 
 const {id}=await params;
-const decoded =getUserFromToken(request);
+const decoded =await getUserFromToken(request);
 if(!decoded){
   return NextResponse.json({message:"Not Authorized"},{status:401})
 }

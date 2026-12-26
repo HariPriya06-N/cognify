@@ -7,7 +7,7 @@ const MAX_NOTE_CHARS = 200000;
 
 export async function GET(request:NextRequest,{params}:{params:Promise<{id:string}>}){
     const {id}=await params;
-    const decoded=getUserFromToken(request);
+    const decoded=await getUserFromToken(request);
     if(!decoded){
         return Response.json({message:"Not Authorized"},{status:401})
     }
@@ -36,7 +36,7 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
 
 export async function PUT(request:NextRequest,{params}:{params:Promise<{id:string}>}){
     const {id}=await params;
-    const decoded=getUserFromToken(request);
+    const decoded=await getUserFromToken(request);
     if(!decoded){
         return Response.json({message:"Not Authorized"},{status:401});
     }
@@ -118,7 +118,7 @@ export async function PUT(request:NextRequest,{params}:{params:Promise<{id:strin
 
 export async function DELETE(request:NextRequest,{params}:{params:Promise<{id:string}>}){
     const {id}=await params;
-    const decoded=getUserFromToken(request);
+    const decoded=await getUserFromToken(request);
      if(!decoded){
         return Response.json({message:"Not Authorized"},{status:401})
     }

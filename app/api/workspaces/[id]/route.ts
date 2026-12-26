@@ -10,7 +10,7 @@ export async function GET(
   { params }: { params:  Promise<{ id: string } >},
 ) {
     const {id} =await  params;
-  const decoded = getUserFromToken(request);
+  const decoded = await getUserFromToken(request);
   if (!decoded) {
     return Response.json({ message: "Not Authenticated" }, { status: 401 });
   }
@@ -36,7 +36,7 @@ export async function GET(
 
 export async function PUT(request : NextRequest, {params}: {params : Promise<{id : string}>}){
     const {id} = await params;
-    const decoded = getUserFromToken(request);
+    const decoded = await getUserFromToken(request);
     if(!decoded){
         return Response.json({message : "Not Authenticated"}, {status : 401});
     }
@@ -81,7 +81,7 @@ export async function PUT(request : NextRequest, {params}: {params : Promise<{id
 
 
 export async function DELETE(request : NextRequest , {params}: {params : Promise <{id : string}>}){
-    const decoded = getUserFromToken(request);
+    const decoded = await getUserFromToken(request);
     const {id}=await params;
     if(!decoded ){
         return Response.json({message : "Not Authenticated"}, {status : 401});

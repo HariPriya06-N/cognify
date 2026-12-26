@@ -3,7 +3,7 @@ import { getUserFromToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
-  const decoded = getUserFromToken(request);
+  const decoded = await getUserFromToken(request);
   if (!decoded) {
     return Response.json({ message: "Not Authorized" }, { status: 401 });
   }

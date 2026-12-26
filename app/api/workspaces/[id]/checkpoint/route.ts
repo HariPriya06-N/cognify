@@ -13,7 +13,7 @@ async function findOwnWorkspace(workspaceId: string, userId: string) {
 
 export async function GET(request: NextRequest, { params }: Context) {
     const { id } = await params;
-    const decoded = getUserFromToken(request);
+    const decoded = await getUserFromToken(request);
     if (!decoded) {
         return Response.json({ message: "Not Authorized" }, { status: 401 });
     }
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, { params }: Context) {
 
 export async function PUT(request: NextRequest, { params }: Context) {
     const { id } = await params;
-    const decoded = getUserFromToken(request);
+    const decoded = await getUserFromToken(request);
     if (!decoded) {
         return Response.json({ message: "Not Authorized" }, { status: 401 });
     }

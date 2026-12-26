@@ -66,6 +66,11 @@ export default function Login(){
                 <div>
                     <label htmlFor="password" className={labelClass}>Password</label>
                     <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e)=>setPassword(e.target.value)} placeholder="Enter password" />
+                    <div className="mt-1 text-right">
+                        <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-ink underline">
+                            Forgot password?
+                        </Link>
+                    </div>
                 </div>
                 {error && (
                     <p role="alert" className="rounded-lg border border-danger-line bg-danger-bg px-3 py-2 text-sm text-danger-ink">

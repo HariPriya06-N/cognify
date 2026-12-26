@@ -5,7 +5,7 @@ import { summarizeText } from "@/lib/summarize";
 import { checkAiLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
-  const decoded = getUserFromToken(request);
+  const decoded = await getUserFromToken(request);
   if (!decoded) return Response.json({ message: "Not Authorized" }, { status: 401 });
 
   const body = await request.json().catch(() => null);

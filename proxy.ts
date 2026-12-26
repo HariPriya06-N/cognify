@@ -1,20 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import jwt from "jsonwebtoken";
+import { getUserFromToken } from "@/lib/auth";
 
-// true only when the cookie holds a valid HS256 token
-function hasValidToken(request: NextRequest) {
-  const token = request.cookies.get("token")?.value;
-  if (!token) return false;
-  try {
-    jwt.verify(token, process.env.JWT_SECRET!, { algorithms: ["HS256"] });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function proxy(request: NextRequest) {
-  const loggedIn = hasValidToken(request);
+export async function proxy(request: NextRequest) {
+  const loggedIn = (await getUserFromToken(request)) !== null;
 
   // landing page: logged-in users go to the dashboard, others see the landing page
   if (request.nextUrl.pathname === "/") {
