@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt"; // Used to hash passwords before storing them
 import { badRequest, checkPassword, cleanEmail, readJson } from "@/lib/validate";
+import { verifyCode } from "@/lib/email-code";
 
 export async function POST(request: Request) {
   const body = await readJson(request);
@@ -21,11 +22,16 @@ export async function POST(request: Request) {
     return Response.json({ message: "Email already registered" }, { status: 409 });
   }
 
+  const code = typeof body.code === "string" ? body.code.trim() : "";
+  if (!/^\d{6}$/.test(code) || !(await verifyCode(email, "SIGNUP", code))) {
+    return badRequest("Wrong or expired code");
+  }
+
   const hashedPassword = await bcrypt.hash(password, 10); // never store the raw password
 
   try {
     const newUser = await prisma.user.create({
-      data: { email, password: hashedPassword },
+      data: { email, password: hashedPassword, emailVerified: true },
     });
     return Response.json(
       { message: "User Created", email: newUser.email }, // never send the password back
