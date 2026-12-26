@@ -186,6 +186,8 @@ model EmailCode {
   purpose   CodePurpose
   codeHash  String
   attempts  Int         @default(0)
+  sendCount   Int       @default(1)
+  windowStart DateTime  @default(now())
   expiresAt DateTime
   createdAt DateTime    @default(now())
 

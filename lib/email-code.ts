@@ -4,6 +4,8 @@ import type { CodePurpose } from "@/app/generated/prisma/client";
 
 const EXPIRES_MS = 10 * 60 * 1000;
 const RESEND_MS = 60 * 1000;
+const WINDOW_MS = 60 * 60 * 1000;
+const MAX_CODES_PER_WINDOW = 5;
 const MAX_ATTEMPTS = 5;
 
 function hashCode(code: string) {
@@ -12,11 +14,15 @@ function hashCode(code: string) {
   return createHmac("sha256", secret).update(code).digest("hex");
 }
 
-// Returns a new code, or null if one was made less than 60 seconds ago
+// Returns a new code, or null if the user has to wait
 export async function createCode(email: string, purpose: CodePurpose) {
-  const key = { email_purpose: { email, purpose } };
-  const old = await prisma.emailCode.findUnique({ where: key });
+  const old = await prisma.emailCode.findUnique({
+    where: { email_purpose: { email, purpose } },
+  });
   if (old && Date.now() - old.createdAt.getTime() < RESEND_MS) return null;
+
+  const sameHour = old !== null && Date.now() - old.windowStart.getTime() < WINDOW_MS;
+  if (sameHour && old.sendCount >= MAX_CODES_PER_WINDOW) return null;
 
   const code = String(randomInt(0, 1000000)).padStart(6, "0");
   const data = {
@@ -24,14 +30,25 @@ export async function createCode(email: string, purpose: CodePurpose) {
     attempts: 0,
     createdAt: new Date(),
     expiresAt: new Date(Date.now() + EXPIRES_MS),
+    sendCount: sameHour ? old.sendCount + 1 : 1,
+    windowStart: sameHour ? old.windowStart : new Date(),
   };
 
-  await prisma.emailCode.upsert({
-    where: key,
-    update: data,
-    create: { email, purpose, ...data },
+  if (!old) {
+    // If two first requests arrive together, only one can create the row
+    const made = await prisma.emailCode.createMany({
+      data: [{ email, purpose, ...data }],
+      skipDuplicates: true,
+    });
+    return made.count === 1 ? code : null;
+  }
+
+  // Works only if nobody changed the row since we read it
+  const updated = await prisma.emailCode.updateMany({
+    where: { id: old.id, createdAt: old.createdAt },
+    data,
   });
-  return code;
+  return updated.count === 1 ? code : null;
 }
 
 // Returns true only once, for the right code, in time

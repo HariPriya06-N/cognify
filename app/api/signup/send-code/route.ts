@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
     const code = await createCode(email, "SIGNUP");
     if (!code) {
-      return Response.json({ message: "Wait a minute before asking for another code" }, { status: 429 });
+      return Response.json({ message: "Please wait before asking again. Limit: 5 codes per hour." }, { status: 429 });
     }
 
     try {
