@@ -1,0 +1,122 @@
+/* Landing page only. These class names cannot affect the rest of the app. */
+
+.top { position: sticky; top: 0; z-index: 20; }
+
+/* Colours and fonts, taken from globals.css and layout.tsx */
+.track, .end {
+  --indigo: var(--color-accent, #21166f);
+  --violet: var(--color-violet, #7653f5);
+  --muted: #5b6478;
+  --soft: var(--color-accent-soft, #eef0ff);
+  --line-c: var(--color-line-strong, #d5d3e3);
+  --head: var(--font-jakarta), system-ui, sans-serif;
+}
+
+/* The tall area you scroll through, and the screen that stays still inside it */
+.track { position: relative; height: 500vh; }
+.pin { position: sticky; top: 65px; height: calc(100vh - 65px); height: calc(100svh - 65px); overflow: hidden; background: #f7f6fb; transition: background-color 0.7s; }
+.pin[data-s="1"] { background: #fbf1f1; }
+.pin[data-s="2"] { background: #eaf2ff; }
+.pin[data-s="3"] { background: #efeaff; }
+.pin[data-s="4"] { background: #ecf7f2; }
+.glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(40% 45% at 78% 30%, rgba(118, 83, 245, 0.2), transparent 70%), radial-gradient(35% 40% at 95% 80%, rgba(240, 130, 180, 0.16), transparent 70%), radial-gradient(35% 40% at 5% 90%, rgba(80, 140, 255, 0.14), transparent 70%); }
+.inner { position: relative; height: 100%; max-width: 1280px; margin: 0 auto; padding: 0 48px 0 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; }
+
+/* Text on the left: all steps sit on top of each other, only one shows */
+.copy { display: grid; align-content: center; position: relative; z-index: 2; }
+.step { grid-area: 1 / 1; align-self: center; opacity: 0; visibility: hidden; transform: translateY(18px); transition: 0.45s; }
+.on { opacity: 1; visibility: visible; transform: none; }
+.h1, .h2 { font-family: var(--head); color: var(--indigo); line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+.h1, .h2 { font-size: clamp(28px, 3.2vw, 44px); font-weight: 800; }
+.alt { color: var(--violet); }
+.l { display: block; }
+.text { margin-top: 20px; color: var(--muted); font-size: 19px; line-height: 1.7; }
+.small { margin-top: 14px; font-size: 15px; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid transparent; border-radius: 8px; background: var(--indigo); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+.ghost { background: #fff; border-color: var(--line-c); color: var(--indigo); }
+.ghost[aria-pressed="true"] { background: var(--soft); border-color: var(--violet); }
+
+/* The stage: a fixed 520 x 520 drawing that is scaled to fit */
+.stage { position: relative; min-width: 0; min-height: 0; }
+.canvas { position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; margin: -260px 0 0 -260px; }
+.panel { position: absolute; inset: 80px 14px 40px; border: 1px solid #fff; border-radius: 12px; background: rgba(255, 255, 255, 0.55); backdrop-filter: blur(14px); box-shadow: 0 20px 60px rgba(33, 22, 111, 0.12); opacity: 0; transform: scale(0.9); transition: 0.7s; }
+.panelTitle { position: absolute; top: 14px; left: 20px; font: 700 17px var(--head); color: var(--indigo); }
+.pin[data-s="2"] .panel { opacity: 1; transform: none; }
+
+/* The 3D picture shows only on the first step; the files stay hidden there */
+.hero { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; }
+.pin[data-s="0"] .hero { opacity: 1; }
+.pin[data-s="0"] .file { opacity: 0 !important; }
+
+/* The five files */
+.file { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform 0.9s cubic-bezier(0.65, 0, 0.25, 1), opacity 0.5s; }
+.file > div { font-size: 12px; font-weight: 600; box-shadow: 0 10px 26px rgba(33, 22, 111, 0.14); }
+.pin[data-s="0"] .file > div, .pin[data-s="1"] .file > div { animation: float 6s ease-in-out infinite; }
+.pin .file:nth-child(even) > div { animation-delay: -3s; }
+@keyframes float { 50% { translate: 0 -9px; } }
+.page { width: 130px; height: 170px; padding: 14px 12px; background: #fff; border-radius: 4px; clip-path: polygon(0 0, 80% 0, 100% 16%, 100% 100%, 0 100%); }
+.tag { display: inline-block; margin-bottom: 8px; padding: 0 6px; border-radius: 3px; background: #d92d20; color: #fff; font-size: 11px; }
+.word { background: #1d5fc4; }
+.line { display: block; height: 6px; margin: 7px 0; border-radius: 3px; background: #e3e2ec; transition: background 0.4s, box-shadow 0.4s; }
+.note { width: 140px; height: 130px; padding: 14px; background: #ffefa8; }
+.note .line { background: #e6d27a; }
+.video { position: relative; width: 180px; height: 110px; padding: 10px; border-radius: 8px; background: #26233f; color: #fff; }
+.video::after { content: ""; position: absolute; left: 78px; top: 38px; border-block: 17px solid transparent; border-left: 28px solid #fff; }
+.video span { position: absolute; bottom: 8px; }
+.link { width: 190px; height: 50px; padding: 8px 18px; border-radius: 99px; background: #fff; line-height: 1.4; transition: background 0.4s, opacity 0.4s; }
+.link small { display: block; color: var(--violet); font-size: 12px; }
+
+/* Highlight the lines used by question 1 or question 2 */
+.pin[data-s="3"][data-q="1"] .hit1, .pin[data-s="3"][data-q="2"] .hit2 { background: var(--violet); box-shadow: 0 0 0 3px #ddd2ff; }
+.pin[data-s="3"][data-q="1"] .link { opacity: 0.4; }
+.pin[data-s="3"][data-q="2"] .link { background: #ddd2ff; }
+
+/* The chat window */
+.chat { position: absolute; left: 14px; right: 14px; top: 172px; height: 342px; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #fff; border-radius: 12px; background: rgba(255, 255, 255, 0.88); box-shadow: 0 20px 50px rgba(33, 22, 111, 0.14); font-size: 16px; line-height: 1.55; opacity: 0; visibility: hidden; transform: translateY(30px); transition: 0.6s; }
+.pin[data-s="3"] .chat { opacity: 1; visibility: visible; transform: none; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-bottom: 1px solid var(--line-c); font: 700 15px var(--head); color: var(--indigo); }
+.messages { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; }
+.me { align-self: flex-end; max-width: 80%; padding: 8px 14px; border-radius: 14px 14px 3px 14px; background: var(--indigo); color: #fff; }
+.bot { display: flex; align-items: flex-start; gap: 9px; }
+.bubble { min-width: 0; padding: 10px 14px; border-radius: 3px 14px 14px 14px; background: var(--soft); }
+.scan { color: var(--muted); }
+.sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.sources span { padding: 1px 10px; border: 1px solid var(--line-c); border-radius: 99px; background: #fff; color: var(--violet); font-size: 13px; font-weight: 600; }
+.input { margin: 0 12px 12px; padding: 9px 14px; border: 1px solid var(--line-c); border-radius: 8px; background: #fff; color: var(--muted); font-size: 14px; }
+
+/* The last step: come back and continue */
+.days { position: absolute; top: 20px; width: 100%; text-align: center; font: 700 18px var(--head); color: var(--violet); opacity: 0; transition: 0.6s; }
+.resume { position: absolute; left: 80px; right: 80px; top: 400px; padding: 16px; border-radius: 12px; background: var(--indigo); color: #fff; text-align: center; font-size: 18px; opacity: 0; transform: translateY(20px); transition: 0.6s 0.4s; }
+.resume b { display: block; font: 700 21px var(--head); }
+.pin[data-s="4"] .days, .pin[data-s="4"] .resume { opacity: 1; transform: none; }
+
+/* Progress path with dots */
+.path { position: absolute; z-index: 5; right: 18px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 34px; }
+.path::before, .path::after { content: ""; position: absolute; left: 11px; top: 12px; width: 2px; height: calc(100% - 24px); background: var(--line-c); }
+.path::after { background: var(--violet); height: calc((100% - 24px) * var(--progress, 0)); transition: 0.6s; }
+.dot { position: relative; z-index: 1; width: 24px; height: 24px; cursor: pointer; }
+.dot::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #c9c6dc; transition: 0.4s; }
+.dot[aria-current="step"]::before { inset: 5px; background: var(--violet); box-shadow: 0 0 0 5px rgba(118, 83, 245, 0.2), 0 0 16px 4px rgba(118, 83, 245, 0.55); }
+.label { position: absolute; right: 32px; top: 2px; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--indigo); opacity: 0; transition: 0.4s; }
+.dot[aria-current="step"] .label { opacity: 1; }
+
+/* Ending, below the story */
+.end { padding: 110px 16px; text-align: center; }
+.end .text { margin-inline: auto; }
+.end .row { justify-content: center; }
+.end .small { max-width: 60ch; margin: 34px auto 0; }
+
+/* Phones: picture on top, text below, path across the top */
+@media (max-width: 780px) {
+  .inner { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; padding: 40px 16px 24px; }
+  .stage { order: -1; }
+  .copy { align-content: start; min-height: 330px; }
+  .step { align-self: start; }
+  .text { margin-top: 10px; font-size: 16px; line-height: 1.55; }
+  .row { margin-top: 14px; }
+  .path { flex-direction: row; gap: 36px; right: auto; left: 50%; top: 8px; translate: -50% 0; }
+  .path::before, .path::after { left: 12px; top: 11px; height: 2px; width: calc(100% - 24px); }
+  .path::after { width: calc((100% - 24px) * var(--progress, 0)); }
+  .label { display: none; }
+}
