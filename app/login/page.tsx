@@ -44,6 +44,7 @@ export default function Login(){
     return(
         <AuthLayout
             title="Welcome back"
+            headline={["Pick up right", "where you paused."]}
             subtitle="Log in to continue learning."
             footer={
                 <>

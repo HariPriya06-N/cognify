@@ -136,14 +136,16 @@ export default function SignUp(){
                     </p>
                 )}
                 {step==="details" && (
-                    <div className="rounded-lg border border-warn-line bg-warn-bg p-3 text-sm leading-6 text-warn-ink">
-                        <p>
-                            Cognify uses Google&apos;s Gemini API on its free tier. The text of your notes, files and links, and your questions, are sent to Google to answer them. On the free tier, Google may use this content, and reviewers may read it, to improve its products. Please do not add sensitive, confidential or personal information. Your files are stored with Supabase.
-                        </p>
+                    <details className="text-sm leading-6 text-muted">
+                        <summary className="cursor-pointer list-none">
+                            Google may use your content. Don&apos;t add private data.{" "}
+                            <span className="font-semibold text-accent-ink underline">Learn more</span>
+                        </summary>
                         <p className="mt-2">
+                            Cognify uses Google&apos;s Gemini API on its free tier. The text of your notes, files and links, and your questions, are sent to Google to answer them. On the free tier, Google may use this content, and reviewers may read it, to improve its products. Please do not add sensitive, confidential or personal information. Your files are stored with Supabase.{" "}
                             <Link href="/privacy" className="font-semibold underline">Read the privacy page</Link>
                         </p>
-                    </div>
+                    </details>
                 )}
                 <button type="submit" disabled={loading} className={buttonClass}>
                     {step==="details"
