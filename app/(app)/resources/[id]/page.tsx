@@ -329,7 +329,7 @@ export default function ResourceViewPage() {
       <div className="mt-3">
         {showsInPage && signedUrl && (
           <iframe
-            src={signedUrl}
+            src={resource.type === "PDF" ? `${signedUrl}#navpanes=0&view=FitH` : signedUrl}
             title={resource.title}
             className="h-[calc(100vh-9rem)] min-h-[32rem] w-full rounded-lg border border-line bg-surface"
           />

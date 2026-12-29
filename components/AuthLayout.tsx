@@ -28,7 +28,7 @@ function Brand() {
 
 export default function AuthLayout({ title, subtitle, children, footer, headline = ["Build knowledge", "that stays with you."] }: Props) {
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-2 lg:bg-surface">
+    <div className="min-h-dvh lg:grid lg:grid-cols-2 lg:bg-surface">
       {/* Brand panel: laptops only */}
       <aside className="hidden bg-linear-to-br from-[#140d4a] via-accent to-[#2b2170] p-12 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col xl:px-20">
         <div>
@@ -54,18 +54,18 @@ export default function AuthLayout({ title, subtitle, children, footer, headline
       </aside>
 
       {/* Form side */}
-      <div className="flex min-h-screen flex-col">
-        <header className="px-4 py-5 text-accent sm:px-6 lg:hidden">
+      <div className="flex min-h-dvh flex-col">
+        <header className="flex justify-center px-4 py-3 text-accent sm:px-6 sm:py-5 lg:hidden">
           <Brand />
         </header>
-        <main className="flex flex-1 items-start justify-center px-4 pb-16 pt-4 sm:items-center lg:px-8 lg:py-12">
+        <main className="flex flex-1 items-center justify-center px-4 pb-4 sm:pb-16 sm:pt-4 lg:px-8 lg:py-12">
           <div className="w-full max-w-md">
-            <div className="rounded-xl border border-line bg-surface p-6 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
-              <h1 className="font-display text-2xl font-extrabold text-accent lg:text-4xl">{title}</h1>
-              <p className="mt-2 text-sm text-muted lg:text-base">{subtitle}</p>
-              <div className="mt-6 lg:mt-8">{children}</div>
+            <div className="rounded-xl border border-line bg-surface p-5 shadow-card sm:p-8 lg:border-0 lg:p-0 lg:shadow-none">
+              <h1 className="text-center font-display text-2xl font-extrabold text-accent max-sm:my-0 lg:text-left lg:text-4xl">{title}</h1>
+              <p className="mt-2 text-center text-sm text-muted max-sm:mb-0 max-sm:mt-1 lg:text-left lg:text-base">{subtitle}</p>
+              <div className="mt-4 sm:mt-6 lg:mt-8">{children}</div>
             </div>
-            <p className="mt-5 text-center text-sm text-muted">{footer}</p>
+            <p className="mt-5 text-center text-sm text-muted max-sm:mb-0 max-sm:mt-3">{footer}</p>
           </div>
         </main>
       </div>

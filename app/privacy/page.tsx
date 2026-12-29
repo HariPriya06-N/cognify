@@ -16,6 +16,10 @@ const sections = [
     text: "To answer a question, make a summary or prepare your material for search, Cognify sends your question and the relevant parts of your own material to Google's Gemini service. On Gemini's free tier, Google may use this content to improve its products, and people at Google may read it. Please do not upload confidential, personal or work-secret material.",
   },
   {
+    title: "Emails we send",
+    text: "Cognify emails you a 6-digit code when you sign up or reset your password. An outside email service delivers it, so that service handles your email address and the message.",
+  },
+  {
     title: "Who can see your content",
     text: "Other Cognify users cannot see your workspaces, notes, files or chats. Cognify is a personal project, and the person who runs it can technically reach the database.",
   },

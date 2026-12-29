@@ -30,11 +30,8 @@ export default function SignUp(){
         return ()=>clearTimeout(timer);
     },[wait]);
 
-    // Live hints only. The server checks the same rules, because the browser can be bypassed.
-    const rules=[
-        {ok:password.length>=8, text:"At least 8 characters"},
-        {ok:/[A-Za-z]/.test(password) && /[0-9]/.test(password), text:"At least one letter and one number"},
-    ];
+    // Only decides when to hide the hint. The server checks the rules, because the browser can be bypassed.
+    const passwordOk=password.length>=8 && /[A-Za-z]/.test(password) && /[0-9]/.test(password);
 
     const sendCode=async ()=>{
         setError("");
@@ -103,7 +100,7 @@ export default function SignUp(){
             <form
                 noValidate
                 onSubmit={(e)=>{ e.preventDefault(); if(step==="details") sendCode(); else handleSignup(); }}
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-3 sm:gap-4"
             >
                 {step==="details" ? (
                     <>
@@ -114,14 +111,10 @@ export default function SignUp(){
                         <div>
                             <label htmlFor="password" className={labelClass}>Password</label>
                             <PasswordInput id="password" autoComplete="new-password" value={password} onChange={(e)=> setPassword(e.target.value)} placeholder="Enter password" />
+                            {!passwordOk && (
+                                <p className="mb-0 mt-1 text-sm text-muted">Use 8+ characters with a letter and a number.</p>
+                            )}
                         </div>
-                        <ul className="space-y-1 text-sm">
-                            {rules.map((r)=>(
-                                <li key={r.text} className={r.ok ? "text-ok-ink" : "text-muted"}>
-                                    {r.ok ? "✓" : "✗"} {r.text}
-                                </li>
-                            ))}
-                        </ul>
                     </>
                 ) : (
                     <div>

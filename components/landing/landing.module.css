@@ -107,14 +107,16 @@
 .end .row { justify-content: center; }
 .end .small { max-width: 60ch; margin: 34px auto 0; }
 
-/* Phones: picture on top, text below, path across the top */
+/* Small screens: picture on top, text below, everything centred, path across the top */
 @media (max-width: 780px) {
-  .inner { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; padding: 40px 16px 24px; }
-  .stage { order: -1; }
-  .copy { align-content: start; min-height: 330px; }
+  .inner { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 40px 16px 24px; }
+  /* The picture takes up to a square of space, and shrinks if the screen is short */
+  .stage { order: -1; flex: 0 1 min(520px, calc(100vw - 32px)); }
+  .hero { scale: 1.12; }
+  .copy { flex: none; align-content: start; text-align: center; }
   .step { align-self: start; }
   .text { margin-top: 10px; font-size: 16px; line-height: 1.55; }
-  .row { margin-top: 14px; }
+  .row { justify-content: center; margin-top: 14px; }
   .path { flex-direction: row; gap: 36px; right: auto; left: 50%; top: 8px; translate: -50% 0; }
   .path::before, .path::after { left: 12px; top: 11px; height: 2px; width: calc(100% - 24px); }
   .path::after { width: calc((100% - 24px) * var(--progress, 0)); }
